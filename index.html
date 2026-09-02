@@ -1,0 +1,1987 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NestLog</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── THEMES ── */
+body[data-theme="light"] {
+  --bg: #F8F4EE;
+  --card: #FFFFFF;
+  --card2: #F2EDE4;
+  --card3: #EBE4D8;
+  --border: #E0D6C8;
+  --border2: #C8BCA8;
+  --t1: #1A1410;
+  --t2: #5A4E42;
+  --t3: #9A8878;
+  --shadow: 0 2px 12px rgba(0,0,0,.06);
+  --shadow2: 0 8px 32px rgba(0,0,0,.12);
+  /* sidebar always has its own look */
+  --sb: #1E1A16;
+  --sb2: rgba(255,255,255,.08);
+  --sb3: rgba(255,255,255,.14);
+  --sbt: rgba(255,255,255,.55);
+  --sbt2: rgba(255,255,255,.75);
+  --sbt3: #ffffff;
+  --sblbl: rgba(255,255,255,.3);
+  --sbmuted: rgba(255,255,255,.35);
+  --sbborder: rgba(255,255,255,.09);
+}
+body[data-theme="dark"] {
+  --bg: #151210;
+  --card: #1E1A16;
+  --card2: #272219;
+  --card3: #322C24;
+  --border: #38322A;
+  --border2: #504438;
+  --t1: #F0E8DC;
+  --t2: #B8A898;
+  --t3: #807060;
+  --shadow: 0 2px 12px rgba(0,0,0,.25);
+  --shadow2: 0 8px 32px rgba(0,0,0,.4);
+  /* sidebar is LIGHTER than page in dark mode so it's visible */
+  --sb: #2A2520;
+  --sb2: rgba(255,255,255,.09);
+  --sb3: rgba(255,255,255,.16);
+  --sbt: rgba(255,255,255,.6);
+  --sbt2: rgba(255,255,255,.8);
+  --sbt3: #ffffff;
+  --sblbl: rgba(255,255,255,.35);
+  --sbmuted: rgba(255,255,255,.4);
+  --sbborder: rgba(255,255,255,.11);
+}
+
+/* ── BASE ── */
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--t1);
+  height: 100vh;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.5;
+  transition: background .25s, color .25s;
+}
+* { transition: background-color .2s, border-color .2s, color .15s; }
+button { cursor: pointer; border: none; background: transparent; font-family: 'DM Sans', sans-serif; }
+input, select, textarea { font-family: 'DM Sans', sans-serif; outline: none; }
+.serif { font-family: 'Fraunces', serif; }
+
+/* ── LAYOUT ── */
+.app { display: flex; height: 100vh; overflow: hidden; }
+
+/* ══════════════════════════════════════
+   SIDEBAR
+══════════════════════════════════════ */
+.sb {
+  width: 256px;
+  flex-shrink: 0;
+  background: var(--sb);
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+}
+.sb-logo {
+  padding: 18px 16px 14px;
+  border-bottom: 1px solid var(--sbborder);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sb-logo-mark {
+  width: 34px; height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #5B8DD9, #C07A48);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 17px; flex-shrink: 0;
+}
+.sb-logo-name { font-family: 'Fraunces', serif; font-size: 18px; color: var(--sbt3); line-height: 1; }
+.sb-logo-tag { font-size: 9px; color: var(--sblbl); letter-spacing: .7px; text-transform: uppercase; margin-top: 2px; }
+
+.sb-section { padding: 10px 10px 3px; }
+.sb-label {
+  font-size: 9px; font-weight: 700; letter-spacing: .8px;
+  text-transform: uppercase; color: var(--sblbl);
+  padding: 2px 8px 5px; display: block;
+}
+.sb-btn {
+  display: flex; align-items: center; gap: 9px;
+  padding: 8px 10px; border-radius: 9px;
+  color: var(--sbt); font-size: 12px; font-weight: 600;
+  width: 100%; text-align: left;
+  border: none; background: transparent;
+  transition: background .15s, color .15s;
+  cursor: pointer;
+}
+.sb-btn:hover { background: var(--sb2); color: var(--sbt2); }
+.sb-btn.active { background: var(--sb3); color: var(--sbt3); }
+.sb-btn .ic { font-size: 14px; width: 20px; text-align: center; flex-shrink: 0; }
+.sb-btn .badge {
+  margin-left: auto; font-size: 10px;
+  background: rgba(255,255,255,.1); padding: 1px 7px;
+  border-radius: 100px; color: var(--sbmuted);
+}
+.sb-btn.active .badge { background: rgba(255,255,255,.18); color: var(--sbt2); }
+
+.sb-profiles { flex: 1; overflow-y: auto; padding: 0 10px 8px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.06) transparent; }
+.profile-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 9px; border-radius: 9px;
+  cursor: pointer; transition: background .15s;
+  border: 1px solid transparent; margin-bottom: 2px;
+  position: relative;
+}
+.profile-item:hover { background: var(--sb2); }
+.profile-item.active { background: var(--sb3); border-color: var(--sbborder); }
+.profile-item.active::before {
+  content: ''; position: absolute; left: 0; top: 20%; height: 60%; width: 3px;
+  border-radius: 0 3px 3px 0; background: var(--ac, #5B8DD9);
+}
+.pi-av {
+  width: 31px; height: 31px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; flex-shrink: 0;
+}
+.pi-name { font-weight: 700; font-size: 12px; color: var(--sbt3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pi-sub { font-size: 10px; color: var(--sbmuted); margin-top: 1px; }
+.pi-del {
+  margin-left: auto; width: 18px; height: 18px;
+  border-radius: 4px; font-size: 12px; color: var(--sbmuted);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; opacity: 0; transition: opacity .15s, background .15s, color .15s;
+}
+.profile-item:hover .pi-del { opacity: 1; }
+.pi-del:hover { background: rgba(200,60,60,.3); color: #FF9999; }
+
+.sb-add {
+  margin: 4px 10px 0;
+  display: flex; align-items: center; gap: 7px;
+  padding: 8px 11px; border-radius: 9px;
+  border: 1.5px dashed rgba(255,255,255,.15);
+  color: var(--sbmuted); font-size: 12px; font-weight: 600;
+  width: calc(100% - 20px); transition: all .15s;
+}
+.sb-add:hover { border-color: #5B8DD9; color: #5B8DD9; background: rgba(91,141,217,.08); }
+
+.sb-foot { padding: 10px; border-top: 1px solid var(--sbborder); }
+.sb-notif-row {
+  display: flex; align-items: center; gap: 7px;
+  padding: 7px 10px; border-radius: 8px;
+  background: rgba(255,255,255,.05); font-size: 11px;
+  color: var(--sbt); margin-bottom: 7px;
+}
+.notif-dot { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.18); flex-shrink: 0; transition: all .3s; }
+.notif-dot.on { background: #4CAF50; box-shadow: 0 0 0 3px rgba(76,175,80,.2); }
+.sb-foot-row { display: flex; gap: 5px; }
+.sb-foot-btn {
+  flex: 1; padding: 6px 4px; border-radius: 8px;
+  border: 1px solid var(--sbborder);
+  color: var(--sbt); font-size: 10px; font-weight: 700;
+  text-align: center; transition: all .15s;
+}
+.sb-foot-btn:hover { border-color: #5B8DD9; color: #7AAFFF; background: rgba(91,141,217,.1); }
+
+/* progress bar in sidebar */
+.pb-wrap { background: rgba(255,255,255,.1); border-radius: 100px; height: 3px; overflow: hidden; margin-top: 3px; }
+.pb-fill { height: 100%; border-radius: 100px; transition: width .4s; }
+
+/* ══════════════════════════════════════
+   MAIN
+══════════════════════════════════════ */
+.main { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+.topbar {
+  background: var(--card); border-bottom: 1px solid var(--border);
+  padding: 12px 22px; display: flex; align-items: center;
+  justify-content: space-between; gap: 10px; flex-shrink: 0; flex-wrap: wrap;
+}
+.tb-name { font-family: 'Fraunces', serif; font-size: 18px; }
+.tb-meta { font-size: 11px; color: var(--t3); margin-top: 1px; }
+
+.btn {
+  padding: 7px 15px; border-radius: 100px;
+  font-size: 12px; font-weight: 700;
+  display: inline-flex; align-items: center; gap: 5px;
+  transition: all .18s; cursor: pointer; border: none;
+}
+.btn-dark { background: var(--t1); color: var(--bg); }
+.btn-dark:hover { opacity: .85; transform: translateY(-1px); }
+.btn-ghost { border: 1.5px solid var(--border2); color: var(--t2); background: transparent; }
+.btn-ghost:hover { background: var(--card2); }
+.btn-sm { padding: 5px 12px; font-size: 11px; }
+.btn-ac { color: #fff; }
+.btn-ac:hover { filter: brightness(1.1); transform: translateY(-1px); }
+
+/* ══════════════════════════════════════
+   VIEWS
+══════════════════════════════════════ */
+.view { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+
+/* Empty */
+.empty-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 40px; }
+.empty-ic { font-size: 54px; margin-bottom: 14px; animation: bob 3s ease-in-out infinite; }
+@keyframes bob { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+
+/* Detail header */
+.detail-head { background: var(--card); border-bottom: 1px solid var(--border); padding: 15px 22px 0; flex-shrink: 0; }
+.dh-row { display: flex; align-items: center; gap: 12px; margin-bottom: 13px; }
+.dh-av { width: 46px; height: 46px; border-radius: 13px; display: flex; align-items: center; justify-content: center; font-size: 24px; flex-shrink: 0; }
+.dh-name { font-family: 'Fraunces', serif; font-size: 20px; }
+.dh-meta { font-size: 12px; color: var(--t2); margin-top: 2px; }
+.ring-wrap { position: relative; width: 46px; height: 46px; margin-left: auto; flex-shrink: 0; }
+.ring-label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; }
+
+.tab-bar { display: flex; overflow-x: auto; scrollbar-width: none; }
+.tab-bar::-webkit-scrollbar { display: none; }
+.tab-btn {
+  padding: 9px 14px; font-size: 12px; font-weight: 700;
+  color: var(--t3); border-bottom: 2.5px solid transparent;
+  cursor: pointer; white-space: nowrap; flex-shrink: 0;
+  background: transparent; transition: color .15s, border-color .15s;
+  border-top: none; border-left: none; border-right: none;
+}
+.tab-btn:hover { color: var(--t2); }
+.tab-btn.active { color: var(--ac, #C07A48); border-bottom-color: var(--ac, #C07A48); }
+
+.detail-body { flex: 1; overflow-y: auto; padding: 18px 22px; }
+
+/* ══════════════════════════════════════
+   COMMON COMPONENTS
+══════════════════════════════════════ */
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 13px; padding: 13px; }
+.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.card-title { font-weight: 800; font-size: 13px; }
+.card-sub { font-size: 10px; color: var(--t3); margin-top: 1px; }
+
+.section-label { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: var(--t3); margin: 14px 0 8px; display: flex; align-items: center; gap: 6px; }
+.section-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+.banner { padding: 9px 13px; border-radius: 9px; font-size: 12px; margin-bottom: 11px; border: 1px solid var(--border); }
+.empty-tab { text-align: center; padding: 28px 16px; color: var(--t3); }
+.empty-tab .ei { font-size: 32px; margin-bottom: 7px; }
+.empty-tab .et { font-family: 'Fraunces', serif; font-size: 14px; color: var(--t2); margin-bottom: 4px; }
+
+/* ── FORM FIELDS ── */
+.add-panel { background: var(--card2); border: 1.5px dashed var(--border2); border-radius: 13px; padding: 13px; }
+.add-panel-title { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: var(--t3); margin-bottom: 10px; }
+.f-row { display: flex; gap: 7px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 8px; }
+.f-group { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.f-group label { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .3px; color: var(--t3); }
+.f-inp {
+  padding: 8px 10px; border: 1.5px solid var(--border2);
+  border-radius: 9px; color: var(--t1); background: var(--card);
+  font-size: 13px; width: 100%; transition: border-color .15s;
+  font-family: 'DM Sans', sans-serif;
+}
+.f-inp:focus { border-color: var(--ac, #C07A48); }
+.f-sel {
+  padding: 8px 10px; border: 1.5px solid var(--border2);
+  border-radius: 9px; color: var(--t1); background: var(--card);
+  font-size: 13px; width: 100%; transition: border-color .15s;
+  appearance: auto; font-family: 'DM Sans', sans-serif; cursor: pointer;
+}
+.f-sel:focus { border-color: var(--ac, #C07A48); }
+.toggle-row { display: flex; align-items: center; gap: 8px; padding-top: 9px; border-top: 1px solid var(--border); }
+.tgl { position: relative; display: inline-block; width: 32px; height: 18px; flex-shrink: 0; }
+.tgl input { opacity: 0; width: 0; height: 0; }
+.tgl-track { position: absolute; inset: 0; background: var(--border2); border-radius: 100px; cursor: pointer; transition: .2s; }
+.tgl-track::before { content: ''; position: absolute; height: 12px; width: 12px; left: 3px; bottom: 3px; background: #fff; border-radius: 50%; transition: .2s; }
+.tgl input:checked + .tgl-track { background: var(--ac, #C07A48); }
+.tgl input:checked + .tgl-track::before { transform: translateX(14px); }
+
+/* ── SCHEDULE ROWS ── */
+.ev-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.ev-row { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--card); border-radius: 9px; border: 1px solid var(--border); }
+.ev-row.done { opacity: .38; }
+.ev-time { font-weight: 800; font-size: 12px; min-width: 54px; color: var(--ac, #C07A48); flex-shrink: 0; }
+.ev-icon { width: 28px; height: 28px; border-radius: 7px; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; }
+.ev-info { flex: 1; min-width: 0; }
+.ev-name { font-weight: 700; font-size: 12px; }
+.ev-note { font-size: 11px; color: var(--t3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ev-bell { width: 26px; height: 26px; border-radius: 6px; font-size: 13px; display: flex; align-items: center; justify-content: center; color: var(--t3); flex-shrink: 0; transition: background .15s; }
+.ev-bell:hover { background: var(--card2); }
+.ev-bell.on { color: var(--ac, #C07A48); }
+.ev-check { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--border2); font-size: 11px; color: transparent; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: transparent; transition: all .2s; }
+.ev-check:hover { border-color: var(--ac, #C07A48); }
+.ev-check.done { color: #fff; }
+.ev-del { width: 20px; height: 20px; color: var(--t3); font-size: 13px; border-radius: 5px; flex-shrink: 0; opacity: 0; display: flex; align-items: center; justify-content: center; transition: all .15s; }
+.ev-row:hover .ev-del { opacity: 1; }
+.ev-del:hover { background: #FDEAEA; color: #C44; }
+
+/* ── LOG LIST ── */
+.log-list { display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow-y: auto; margin-top: 7px; }
+.log-row { display: flex; align-items: center; gap: 7px; padding: 6px 9px; background: var(--card2); border-radius: 8px; }
+.log-time { font-weight: 700; color: var(--ac, #5B8DD9); min-width: 48px; font-size: 11px; flex-shrink: 0; }
+.log-text { flex: 1; font-weight: 500; font-size: 11px; }
+.log-del { width: 16px; height: 16px; font-size: 11px; color: var(--t3); flex-shrink: 0; opacity: 0; transition: all .15s; display: flex; align-items: center; justify-content: center; border-radius: 4px; }
+.log-row:hover .log-del { opacity: 1; }
+.log-del:hover { background: #FDEAEA; color: #C44; }
+.log-btn { padding: 7px 12px; border-radius: 100px; font-size: 12px; font-weight: 800; color: #fff; border: none; width: 100%; margin-bottom: 4px; transition: filter .15s; }
+.log-btn:hover { filter: brightness(1.1); }
+.log-btn-out { padding: 7px 12px; border-radius: 100px; font-size: 12px; font-weight: 800; border: 1.5px solid var(--ac, #5B8DD9); color: var(--ac, #5B8DD9); background: transparent; flex: 1; transition: background .15s; }
+.log-btn-out:hover { background: var(--ac-bg, #EBF0FB); }
+
+/* ── TIMING CHIPS ── */
+.chip-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 9px; }
+.chip-card { background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 12px; }
+.chip-label { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .4px; color: var(--t3); margin-bottom: 7px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; min-height: 22px; }
+.chip { display: flex; align-items: center; gap: 3px; padding: 3px 9px; border-radius: 100px; font-size: 11px; font-weight: 700; }
+.chip-x { font-size: 13px; opacity: .5; padding: 0; line-height: 1; cursor: pointer; color: inherit; }
+.chip-x:hover { opacity: 1; }
+.chip-add { display: flex; gap: 5px; margin-top: 7px; }
+.chip-inp { flex: 1; padding: 6px 9px; border: 1.5px solid var(--border2); border-radius: 8px; font-size: 12px; color: var(--t1); background: var(--card2); min-width: 0; font-family: 'DM Sans', sans-serif; }
+.chip-inp:focus { border-color: var(--ac, #C07A48); outline: none; }
+.chip-add-btn { padding: 6px 11px; border-radius: 8px; color: #fff; font-size: 12px; font-weight: 800; border: none; }
+
+/* ── HOW MUCH ── */
+.hm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 9px; }
+.hm-card { background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 12px; }
+.hm-card.span2 { grid-column: 1 / -1; }
+.hm-label { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .4px; color: var(--t3); margin-bottom: 6px; }
+.hm-inp { width: 100%; padding: 7px 9px; border: 1.5px solid var(--border2); border-radius: 8px; font-size: 13px; color: var(--t1); background: var(--card2); font-family: 'DM Sans', sans-serif; transition: border-color .15s; }
+.hm-inp:focus { border-color: var(--ac, #C07A48); outline: none; }
+.hm-ta { width: 100%; min-height: 70px; padding: 8px 9px; border: 1.5px solid var(--border2); border-radius: 8px; font-size: 13px; color: var(--t1); background: var(--card2); font-family: 'DM Sans', sans-serif; resize: vertical; line-height: 1.6; transition: border-color .15s; }
+.hm-ta:focus { border-color: var(--ac, #C07A48); outline: none; }
+
+/* ── PROFILE INFO ── */
+.info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 13px; }
+.if-group { display: flex; flex-direction: column; gap: 3px; }
+.if-group.full { grid-column: 1 / -1; }
+.if-label { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .3px; color: var(--t3); }
+.if-inp { padding: 7px 10px; border: 1.5px solid var(--border2); border-radius: 8px; color: var(--t1); background: var(--card2); width: 100%; font-family: 'DM Sans', sans-serif; font-size: 13px; transition: border-color .15s; }
+.if-inp:focus { border-color: var(--ac, #C07A48); outline: none; }
+.tag-row { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
+.tag { display: flex; align-items: center; gap: 3px; padding: 4px 10px; border-radius: 100px; font-size: 11px; font-weight: 700; }
+.tag-x { font-size: 13px; opacity: .5; cursor: pointer; color: inherit; line-height: 1; }
+.tag-x:hover { opacity: 1; }
+
+/* ── NOTES ── */
+.notes-ta { width: 100%; min-height: 140px; padding: 12px; border: 1.5px solid var(--border2); border-radius: 13px; color: var(--t1); background: var(--card); font-family: 'DM Sans', sans-serif; font-size: 14px; resize: vertical; line-height: 1.7; transition: border-color .15s; }
+.notes-ta:focus { border-color: var(--ac, #C07A48); outline: none; }
+
+/* ── CALENDAR ── */
+.cal-body { flex: 1; overflow-y: auto; padding: 16px 22px; }
+.cal-nav-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.cal-nav-btns { display: flex; gap: 6px; }
+.cal-nav-btn { width: 28px; height: 28px; border-radius: 7px; border: 1.5px solid var(--border2); background: var(--card); font-size: 15px; display: flex; align-items: center; justify-content: center; color: var(--t1); transition: all .15s; }
+.cal-nav-btn:hover { background: var(--card2); }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); border: 1px solid var(--border); border-radius: 13px; overflow: hidden; background: var(--card); }
+.cal-dow { padding: 9px 0; text-align: center; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .5px; color: var(--t3); background: var(--card2); border-bottom: 1px solid var(--border); }
+.cal-cell { min-height: 72px; padding: 5px 6px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); cursor: pointer; transition: background .15s; vertical-align: top; }
+.cal-cell:nth-child(7n) { border-right: none; }
+.cal-cell:hover { background: var(--card2); }
+.cal-cell.other { opacity: .28; pointer-events: none; }
+.cal-cell.today .cal-day-num { background: var(--t1); color: var(--bg); border-radius: 50%; width: 21px; height: 21px; display: flex; align-items: center; justify-content: center; font-weight: 800; }
+.cal-cell.selected { background: var(--ac-bg, #EBF0FB); }
+.cal-cell.selected .cal-day-num { background: var(--ac, #5B8DD9); color: #fff; border-radius: 50%; width: 21px; height: 21px; display: flex; align-items: center; justify-content: center; }
+.cal-day-num { font-size: 11px; font-weight: 700; margin-bottom: 3px; width: 21px; height: 21px; display: flex; align-items: center; justify-content: center; }
+.cal-ev-pill { font-size: 9px; padding: 1px 5px; border-radius: 100px; margin-bottom: 2px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cal-sel-box { background: var(--card); border: 1px solid var(--border); border-radius: 13px; margin-top: 12px; overflow: hidden; }
+.cal-sel-head { padding: 11px 14px; border-bottom: 1px solid var(--border); background: var(--card2); display: flex; align-items: center; justify-content: space-between; }
+.cal-sel-list { padding: 8px; }
+.cal-ev-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: var(--card2); border-radius: 8px; margin-bottom: 5px; }
+.cal-ev-time { font-weight: 800; font-size: 11px; color: var(--t2); min-width: 52px; flex-shrink: 0; }
+.cal-ev-info { flex: 1; min-width: 0; }
+.cal-ev-name { font-weight: 700; font-size: 12px; }
+.cal-ev-who { font-size: 10px; color: var(--t3); }
+.cal-ev-del { width: 17px; height: 17px; border-radius: 4px; font-size: 11px; color: var(--t3); opacity: 0; flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all .15s; }
+.cal-ev-row:hover .cal-ev-del { opacity: 1; }
+.cal-ev-del:hover { background: #FDEAEA; color: #C44; }
+.cal-add-row { padding: 9px; border-top: 1px solid var(--border); background: var(--card2); display: flex; gap: 6px; flex-wrap: wrap; align-items: flex-end; }
+
+/* ── MAP ── */
+.map-toolbar { background: var(--card); border-bottom: 1px solid var(--border); padding: 10px 14px; display: flex; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap; }
+.map-search-wrap { display: flex; align-items: center; gap: 6px; background: var(--card2); border: 1.5px solid var(--border2); border-radius: 100px; padding: 6px 12px; flex: 1; min-width: 160px; max-width: 320px; }
+.map-search-wrap input { flex: 1; border: none; background: transparent; font-size: 12px; color: var(--t1); font-family: 'DM Sans', sans-serif; }
+.map-search-wrap input::placeholder { color: var(--t3); }
+.map-search-wrap:focus-within { border-color: #C07A48; }
+.cat-pills { display: flex; gap: 5px; flex-wrap: wrap; }
+.cat-pill { padding: 5px 11px; border-radius: 100px; font-size: 11px; font-weight: 700; border: 1.5px solid var(--border2); background: var(--card); color: var(--t2); transition: all .15s; cursor: pointer; white-space: nowrap; }
+.cat-pill:hover { border-color: #C07A48; color: #C07A48; }
+.cat-pill.on { background: #C07A48; border-color: #C07A48; color: #fff; }
+.cat-pill.baby:hover { border-color: #5B8DD9; color: #5B8DD9; }
+.cat-pill.baby.on { background: #5B8DD9; border-color: #5B8DD9; color: #fff; }
+.map-layout { flex: 1; display: flex; overflow: hidden; position: relative; }
+#map { flex: 1; z-index: 1; min-height: 0; }
+.map-panel { width: 300px; flex-shrink: 0; background: var(--card); border-left: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; z-index: 2; }
+.mp-head { padding: 11px 13px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+.mp-title { font-family: 'Fraunces', serif; font-size: 14px; }
+.mp-count { font-size: 11px; color: var(--t3); }
+.mp-list { flex: 1; overflow-y: auto; padding: 7px; }
+.place-card { padding: 10px 11px; border-radius: 9px; border: 1px solid var(--border); margin-bottom: 5px; cursor: pointer; transition: all .15s; background: var(--card); }
+.place-card:hover { border-color: var(--border2); box-shadow: var(--shadow); transform: translateY(-1px); }
+.place-card.selected { border-color: #C07A48; background: var(--card2); }
+.place-card.selected.baby { border-color: #5B8DD9; }
+.pc-row { display: flex; align-items: flex-start; gap: 7px; margin-bottom: 5px; }
+.pc-icon { font-size: 17px; flex-shrink: 0; margin-top: 1px; }
+.pc-name { font-weight: 700; font-size: 12px; flex: 1; line-height: 1.3; }
+.pc-dist { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 100px; background: var(--card2); white-space: nowrap; flex-shrink: 0; }
+.pc-addr { font-size: 11px; color: var(--t3); margin-bottom: 5px; line-height: 1.4; }
+.pc-tags { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 5px; }
+.pc-tag { font-size: 10px; padding: 2px 7px; border-radius: 100px; font-weight: 600; }
+.pc-tag.pet { background: #F5E8D8; color: #7A4C28; }
+.pc-tag.baby { background: #EBF0FB; color: #3D5FA0; }
+.pc-tag.green { background: #E2F3EB; color: #2A6044; }
+.pc-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+.pc-btn { padding: 4px 9px; border-radius: 100px; font-size: 10px; font-weight: 700; border: 1.5px solid var(--border2); color: var(--t2); background: transparent; transition: all .15s; cursor: pointer; }
+.pc-btn:hover { border-color: #C07A48; color: #C07A48; background: #F5E8D8; }
+.pc-btn.primary { border: none; color: #fff; }
+.pc-btn.primary:hover { filter: brightness(1.09); }
+.pc-btn.route { border-color: #5B8DD9; color: #5B8DD9; }
+.pc-btn.route:hover { background: #EBF0FB; }
+.pc-btn.route.active { background: #5B8DD9; color: #fff; border-color: #5B8DD9; }
+.map-loader { position: absolute; top: 50%; left: calc(50% - 150px); transform: translate(-50%,-50%); z-index: 20; }
+.loader-inner { background: var(--card); border-radius: 13px; padding: 16px 22px; box-shadow: var(--shadow2); text-align: center; border: 1px solid var(--border); display: none; }
+.loader-inner.show { display: block; }
+.spin { display: inline-block; width: 22px; height: 22px; border: 3px solid var(--border2); border-top-color: #C07A48; border-radius: 50%; animation: spin .7s linear infinite; margin-bottom: 5px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.map-err-bar { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 30; background: var(--t1); color: var(--bg); padding: 8px 14px; border-radius: 100px; font-size: 12px; font-weight: 600; display: none; white-space: nowrap; box-shadow: var(--shadow2); }
+.map-err-bar.show { display: block; }
+.no-results { text-align: center; padding: 24px 12px; color: var(--t3); }
+.no-results .ni { font-size: 30px; margin-bottom: 7px; }
+.dir-panel { position: absolute; bottom: 0; left: 0; right: 300px; background: var(--card); border-top: 1px solid var(--border); z-index: 10; max-height: 210px; overflow-y: auto; padding: 11px 15px; display: none; }
+.dir-panel.show { display: block; }
+.dir-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 9px; }
+.dir-title { font-family: 'Fraunces', serif; font-size: 14px; }
+.dir-summary { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 9px; }
+.dir-stat { padding: 5px 11px; border-radius: 8px; background: var(--card2); font-size: 12px; font-weight: 700; }
+.dir-step { display: flex; align-items: flex-start; gap: 7px; padding: 6px 9px; border-radius: 8px; background: var(--card2); font-size: 11px; margin-bottom: 4px; }
+.dir-step-icon { font-weight: 800; color: #5B8DD9; min-width: 18px; flex-shrink: 0; }
+
+/* ── VITALS / MOOD ── */
+.mood-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
+.mood-btn { padding: 5px 11px; border-radius: 100px; font-size: 12px; font-weight: 700; border: 1.5px solid var(--border2); background: var(--card); transition: all .15s; }
+.mood-btn:hover { border-color: var(--ac, #C07A48); color: var(--ac, #C07A48); }
+.mood-btn.sel { background: var(--ac, #C07A48); border-color: var(--ac, #C07A48); color: #fff; }
+.pain-row { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 7px; }
+.pain-btn { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--border2); font-size: 11px; font-weight: 800; background: var(--card); color: var(--t2); transition: all .15s; }
+.pain-btn:hover { transform: scale(1.1); }
+.pain-btn.sel { color: #fff; border-color: transparent; }
+
+/* ── MILESTONES ── */
+.milestone-item { display: flex; align-items: center; gap: 9px; padding: 8px 11px; background: var(--card); border-radius: 9px; border: 1px solid var(--border); margin-bottom: 5px; }
+.ms-check { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--border2); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; color: transparent; cursor: pointer; transition: all .2s; }
+.ms-check.done { background: #4A9068; border-color: #4A9068; color: #fff; }
+.ms-label { flex: 1; font-size: 12px; font-weight: 500; }
+.ms-date { font-size: 10px; color: var(--t3); }
+
+/* ── RECORDS ── */
+.record-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; background: var(--card2); border-radius: 8px; margin-bottom: 4px; }
+.rec-icon { font-size: 15px; flex-shrink: 0; }
+.rec-info { flex: 1; }
+.rec-name { font-weight: 700; font-size: 12px; }
+.rec-sub { font-size: 10px; color: var(--t3); }
+.rec-del { width: 16px; height: 16px; border-radius: 4px; font-size: 11px; color: var(--t3); opacity: 0; flex-shrink: 0; display: flex; align-items: center; justify-content: center; transition: all .15s; }
+.record-row:hover .rec-del { opacity: 1; }
+.rec-del:hover { background: #FDEAEA; color: #C44; }
+
+/* ── SHIFTS ── */
+.shift-item { padding: 9px 11px; background: var(--card2); border-radius: 8px; margin-bottom: 5px; }
+.shift-who { font-weight: 700; font-size: 12px; display: flex; align-items: center; justify-content: space-between; }
+.shift-time { font-size: 10px; color: var(--t3); font-weight: 400; }
+.shift-note { font-size: 12px; color: var(--t2); margin-top: 3px; line-height: 1.4; }
+
+/* ── MODAL ── */
+.overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.modal { background: var(--card); border-radius: 18px; padding: 24px; max-width: 480px; width: 100%; box-shadow: var(--shadow2); animation: popIn .18s ease; max-height: 90vh; overflow-y: auto; }
+@keyframes popIn { from { transform: scale(.94) translateY(8px); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.modal-title { font-family: 'Fraunces', serif; font-size: 20px; margin-bottom: 16px; }
+.m-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+.m-fg { display: flex; flex-direction: column; gap: 3px; }
+.m-fg.full { grid-column: 1 / -1; }
+.m-fg label { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .3px; color: var(--t3); }
+.m-fi { padding: 8px 10px; border: 1.5px solid var(--border2); border-radius: 9px; color: var(--t1); background: var(--card2); width: 100%; font-family: 'DM Sans', sans-serif; font-size: 13px; transition: border-color .15s; }
+.m-fi:focus { border-color: #5B8DD9; outline: none; }
+.m-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+.m-cancel { padding: 7px 15px; border-radius: 100px; border: 1.5px solid var(--border2); background: transparent; font-size: 12px; font-weight: 700; cursor: pointer; color: var(--t2); font-family: 'DM Sans', sans-serif; }
+.m-cancel:hover { background: var(--card2); }
+
+/* ══════════════════════════════════════
+   PIN LOCK — clean & working
+══════════════════════════════════════ */
+.pin-overlay {
+  position: fixed; inset: 0; z-index: 900;
+  background: rgba(0,0,0,.6);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  display: none; align-items: center; justify-content: center;
+}
+.pin-overlay.show { display: flex; }
+.pin-card {
+  background: var(--card);
+  border-radius: 22px; padding: 30px 26px 24px;
+  width: 310px; box-shadow: var(--shadow2);
+  border: 1px solid var(--border);
+  text-align: center;
+  animation: popIn .22s cubic-bezier(.175,.885,.32,1.275);
+}
+.pin-emoji { font-size: 36px; margin-bottom: 10px; line-height: 1; display: block; }
+.pin-title-text { font-family: 'Fraunces', serif; font-size: 20px; color: var(--t1); margin-bottom: 4px; }
+.pin-subtitle { font-size: 12px; color: var(--t3); margin-bottom: 20px; min-height: 17px; }
+.pin-dots { display: flex; gap: 13px; justify-content: center; margin-bottom: 22px; }
+.pin-dot { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--border2); background: transparent; transition: all .18s; }
+.pin-dot.filled { background: var(--t1); border-color: var(--t1); transform: scale(1.1); }
+.pin-dot.error-dot { background: #C44; border-color: #C44; }
+@keyframes shake { 0%,100%{transform:translateX(0)} 20%,60%{transform:translateX(-6px)} 40%,80%{transform:translateX(6px)} }
+.pin-dots.shaking { animation: shake .35s ease; }
+.pin-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+.pin-key {
+  width: 100%; aspect-ratio: 1; max-width: 70px; margin: 0 auto;
+  border-radius: 50%; border: 1.5px solid var(--border2);
+  font-size: 18px; font-weight: 700;
+  background: var(--card2); color: var(--t1);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: all .12s;
+  font-family: 'DM Sans', sans-serif; user-select: none;
+}
+.pin-key:hover { background: var(--card3); transform: scale(1.06); }
+.pin-key:active { transform: scale(.93); }
+.pin-key.key-blank { background: transparent; border-color: transparent; cursor: default; }
+.pin-key.key-blank:hover { transform: none; }
+.pin-key.key-del { background: transparent; border-color: transparent; font-size: 20px; color: var(--t3); }
+.pin-key.key-del:hover { background: #FDEAEA; color: #C44; border-color: transparent; }
+.pin-cancel-link { font-size: 12px; color: var(--t3); font-weight: 600; cursor: pointer; padding: 6px 14px; border-radius: 100px; display: inline-block; transition: all .15s; }
+.pin-cancel-link:hover { background: var(--card2); color: var(--t2); }
+
+/* ══════════════════════════════════════
+   TOAST
+══════════════════════════════════════ */
+.toast-container { position: fixed; top: 14px; right: 14px; z-index: 9999; display: flex; flex-direction: column; gap: 6px; pointer-events: none; max-width: 300px; }
+.toast { background: var(--t1); color: var(--bg); padding: 10px 14px; border-radius: 10px; font-size: 12px; font-weight: 600; display: flex; align-items: flex-start; gap: 8px; box-shadow: var(--shadow2); pointer-events: all; animation: slideIn .22s ease; }
+.toast.ok { background: #1A4F32; color: #fff; }
+.toast.warn { background: #7C3A0A; color: #fff; }
+.toast.info { background: #1A2E4F; color: #fff; }
+@keyframes slideIn { from { transform: translateX(110%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+@keyframes slideOut { to { transform: translateX(110%); opacity: 0; } }
+
+/* ── EMERGENCY MODE ── */
+.em-overlay { position: fixed; inset: 0; background: rgba(180,30,30,.94); z-index: 800; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 13px; padding: 20px; }
+.em-overlay.show { display: flex; }
+.em-title { font-family: 'Fraunces', serif; font-size: 26px; color: #fff; text-align: center; }
+.em-card { background: rgba(255,255,255,.15); border-radius: 14px; padding: 14px 18px; width: 100%; max-width: 380px; cursor: pointer; border: 1px solid rgba(255,255,255,.2); color: #fff; display: flex; align-items: center; gap: 11px; transition: background .15s; }
+.em-card:hover { background: rgba(255,255,255,.25); }
+.em-card-icon { font-size: 24px; flex-shrink: 0; }
+.em-card-name { font-weight: 700; font-size: 14px; }
+.em-card-sub { font-size: 11px; opacity: .75; }
+</style>
+</head>
+<body data-theme="light">
+
+<!-- TOAST -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- PIN OVERLAY -->
+<div class="pin-overlay" id="pinOverlay">
+  <div class="pin-card">
+    <span class="pin-emoji" id="pinEmoji">🔒</span>
+    <div class="pin-title-text" id="pinTitle">Enter PIN</div>
+    <div class="pin-subtitle" id="pinSub">Enter your 4-digit PIN</div>
+    <div class="pin-dots" id="pinDots">
+      <div class="pin-dot" id="pd0"></div>
+      <div class="pin-dot" id="pd1"></div>
+      <div class="pin-dot" id="pd2"></div>
+      <div class="pin-dot" id="pd3"></div>
+    </div>
+    <div class="pin-keypad" id="pinKeypad"></div>
+    <span class="pin-cancel-link" id="pinCancelBtn" onclick="pinCancel()">Cancel</span>
+  </div>
+</div>
+
+<!-- PROFILE MODAL -->
+<div class="overlay" id="profileModal" style="display:none" onclick="if(event.target===this)closeProfileModal()">
+  <div class="modal">
+    <div class="modal-title">Add New Profile</div>
+    <div class="m-grid">
+      <div class="m-fg full"><label>Name *</label><input class="m-fi" id="m-name" placeholder="e.g. Buddy, Baby Emma, Grandma Rose..."></div>
+      <div class="m-fg">
+        <label>Type *</label>
+        <select class="m-fi" id="m-type" onchange="onModalTypeChange()" style="appearance:auto;cursor:pointer">
+          <optgroup label="Children">
+            <option value="baby">👶 Baby / Toddler</option>
+            <option value="sped">🌟 Special Needs Child</option>
+          </optgroup>
+          <optgroup label="Adults">
+            <option value="elder">👴 Elderly / Senior</option>
+            <option value="adult_care">🧑‍🦽 Adult Care</option>
+          </optgroup>
+          <optgroup label="Pets">
+            <option value="dog">🐶 Dog</option>
+            <option value="cat">🐱 Cat</option>
+            <option value="bird">🐦 Bird</option>
+            <option value="rabbit">🐰 Rabbit</option>
+            <option value="fish">🐠 Fish</option>
+            <option value="reptile">🦎 Reptile</option>
+            <option value="hamster">🐹 Hamster</option>
+            <option value="guinea">🐾 Guinea Pig</option>
+            <option value="other">🐾 Other Pet</option>
+          </optgroup>
+        </select>
+      </div>
+      <div class="m-fg"><label id="m-breed-lbl">Age Group</label><input class="m-fi" id="m-breed" placeholder="e.g. 6-9 months"></div>
+      <div class="m-fg"><label>Age</label><input class="m-fi" id="m-age" placeholder="e.g. 7 months"></div>
+      <div class="m-fg"><label>Weight</label><input class="m-fi" id="m-weight" placeholder="e.g. 18 lbs"></div>
+      <div class="m-fg"><label id="m-vet-lbl">Pediatrician</label><input class="m-fi" id="m-vet" placeholder="Dr. Smith..."></div>
+      <div class="m-fg full"><label id="m-contact-lbl">Parent / Guardian</label><input class="m-fi" id="m-contact" placeholder="Name & phone"></div>
+      <div class="m-fg full"><label>Allergies / Medical Notes</label><input class="m-fi" id="m-allergy" placeholder="e.g. dairy, seizure disorder..."></div>
+    </div>
+    <div class="m-actions">
+      <button class="m-cancel" onclick="closeProfileModal()">Cancel</button>
+      <button class="btn btn-dark" onclick="saveProfile()">✓ Save Profile</button>
+    </div>
+  </div>
+</div>
+
+<!-- EMERGENCY OVERLAY -->
+<div class="em-overlay" id="emOverlay">
+  <div style="font-size:48px">🚨</div>
+  <div class="em-title">Emergency Mode</div>
+  <div id="emCards" style="width:100%;max-width:380px;display:flex;flex-direction:column;gap:8px"></div>
+  <button onclick="document.getElementById('emOverlay').classList.remove('show')" style="color:rgba(255,255,255,.7);font-size:13px;font-weight:700;margin-top:6px;cursor:pointer">✕ Close</button>
+</div>
+
+<!-- APP -->
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sb">
+    <div class="sb-logo">
+      <div class="sb-logo-mark">🪺</div>
+      <div>
+        <div class="sb-logo-name">NestLog</div>
+        <div class="sb-logo-tag">Complete Care</div>
+      </div>
+    </div>
+
+    <div class="sb-section">
+      <span class="sb-label">Tools</span>
+      <button class="sb-btn" id="nav-calendar" onclick="setView('calendar')"><span class="ic">📅</span>Calendar<span class="badge" id="cal-badge">0</span></button>
+      <button class="sb-btn" id="nav-map" onclick="setView('map')"><span class="ic">🗺️</span>Nearby Places<span class="badge" id="map-badge">0</span></button>
+      <button class="sb-btn" id="nav-emergency" onclick="openEmergency()"><span class="ic">🚨</span>Emergency Mode</button>
+    </div>
+
+    <div class="sb-section">
+      <span class="sb-label">Profiles</span>
+      <button class="sb-btn active" id="f-all" onclick="setFilter('all')"><span class="ic">🏠</span>All<span class="badge" id="cnt-all">0</span></button>
+      <button class="sb-btn" id="f-child" onclick="setFilter('child')"><span class="ic">👶</span>Children<span class="badge" id="cnt-child">0</span></button>
+      <button class="sb-btn" id="f-adult" onclick="setFilter('adult')"><span class="ic">👴</span>Adults<span class="badge" id="cnt-adult">0</span></button>
+      <button class="sb-btn" id="f-pet" onclick="setFilter('pet')"><span class="ic">🐾</span>Pets<span class="badge" id="cnt-pet">0</span></button>
+    </div>
+
+    <div class="sb-profiles" id="profileList"></div>
+    <button class="sb-add" onclick="openProfileModal()">＋ Add Profile</button>
+
+    <div class="sb-foot">
+      <div class="sb-notif-row">
+        <div class="notif-dot" id="notifDot"></div>
+        <span id="notifText" style="flex:1">Reminders off</span>
+        <button onclick="enableNotifs()" style="font-size:10px;color:#7AAFFF;font-weight:700;cursor:pointer">Enable</button>
+      </div>
+      <div class="sb-foot-row">
+        <button class="sb-foot-btn" id="darkBtn" onclick="toggleDark()">🌙 Dark</button>
+        <button class="sb-foot-btn" id="pinBtn" onclick="openPinFlow()">🔒 Set PIN</button>
+        <button class="sb-foot-btn" onclick="exportReport()">📄 Export</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="topbar">
+      <div>
+        <div class="tb-name serif" id="topbarTitle">NestLog</div>
+        <div class="tb-meta" id="topbarMeta"></div>
+      </div>
+      <div style="display:flex;gap:7px;align-items:center">
+        <span id="locTag" style="font-size:11px;color:#4A9068;font-weight:700;display:none">📍 Located</span>
+        <button class="btn btn-ghost btn-sm" onclick="openProfileModal()">＋ Add Profile</button>
+      </div>
+    </div>
+
+    <!-- EMPTY -->
+    <div class="view" id="view-empty">
+      <div class="empty-wrap">
+        <div class="empty-ic">🪺</div>
+        <div class="serif" style="font-size:22px;margin-bottom:8px">Welcome to NestLog</div>
+        <div style="color:var(--t2);font-size:13px;max-width:300px;margin:0 auto 20px;line-height:1.6">Complete care tracking for babies, special needs children, elderly, adults, and any pet — plus a live map and calendar.</div>
+        <button class="btn btn-dark" onclick="openProfileModal()">＋ Add Your First Profile</button>
+      </div>
+    </div>
+
+    <!-- CALENDAR -->
+    <div class="view" id="view-calendar" style="display:none;flex-direction:column">
+      <div class="cal-body" id="calendarBody"></div>
+    </div>
+
+    <!-- MAP -->
+    <div class="view" id="view-map" style="display:none;flex-direction:column">
+      <div class="map-toolbar">
+        <div class="map-search-wrap">
+          <span style="color:var(--t3)">🔍</span>
+          <input placeholder="Search nearby (hospital, park, vet...)" id="mapSearchInput" onkeydown="if(event.key==='Enter')doMapSearch()">
+          <button onclick="doMapSearch()" style="font-size:12px;color:#C07A48;font-weight:800;cursor:pointer">Go</button>
+        </div>
+        <div class="cat-pills" id="catPills">
+          <button class="cat-pill on" data-cat="dog_park" onclick="selectCat(this)">🐕 Dog Parks</button>
+          <button class="cat-pill" data-cat="veterinary" onclick="selectCat(this)">🏥 Vets</button>
+          <button class="cat-pill" data-cat="pet_store" onclick="selectCat(this)">🐾 Pet Stores</button>
+          <button class="cat-pill" data-cat="pet_hotel" onclick="selectCat(this)">🏨 Pet Hotels</button>
+          <button class="cat-pill" data-cat="pet_waste" onclick="selectCat(this)">🗑️ Waste Areas</button>
+          <button class="cat-pill baby" data-cat="hospital" onclick="selectCat(this)">🏥 Hospitals</button>
+          <button class="cat-pill baby" data-cat="park" onclick="selectCat(this)">🌳 Parks</button>
+          <button class="cat-pill baby" data-cat="playground" onclick="selectCat(this)">🛝 Playgrounds</button>
+          <button class="cat-pill baby" data-cat="pharmacy" onclick="selectCat(this)">💊 Pharmacy</button>
+          <button class="cat-pill baby" data-cat="special_needs" onclick="selectCat(this)">🌟 Special Needs</button>
+          <button class="cat-pill baby" data-cat="senior_care" onclick="selectCat(this)">👴 Senior Care</button>
+          <button class="cat-pill" data-cat="trail" onclick="selectCat(this)">🥾 Trails</button>
+        </div>
+      </div>
+      <div class="map-layout">
+        <div id="map"></div>
+        <div class="map-loader"><div class="loader-inner" id="mapLoader"><div class="spin"></div><div style="font-size:12px;color:var(--t2);font-weight:600" id="loaderText">Searching...</div></div></div>
+        <div class="map-err-bar" id="mapErrBar"></div>
+        <div class="dir-panel" id="dirPanel">
+          <div class="dir-head">
+            <div class="dir-title" id="dirTitle">Route</div>
+            <button onclick="closeDir()" style="font-size:17px;color:var(--t3);cursor:pointer">✕</button>
+          </div>
+          <div class="dir-summary" id="dirSummary"></div>
+          <div id="dirSteps"></div>
+        </div>
+        <div class="map-panel">
+          <div class="mp-head">
+            <div class="mp-title serif" id="mapPanelTitle">Nearby</div>
+            <div class="mp-count" id="mapPanelCount">Pick a category</div>
+          </div>
+          <div class="mp-list" id="mapPlaceList">
+            <div class="no-results"><div class="ni">📍</div><div style="font-family:'Fraunces',serif;font-size:13px;color:var(--t2);margin-bottom:3px">Pick a category</div><div style="font-size:11px">Results appear here</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- DETAIL -->
+    <div class="view" id="view-detail" style="display:none;flex-direction:column">
+      <div class="detail-head" id="detailHead"></div>
+      <div class="detail-body" id="detailBody"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  CONFIG
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const TYPES = {
+  baby:      {icon:'👶',label:'Baby/Toddler',   ac:'#5B8DD9',acBg:'#EBF0FB',breedLbl:'Age Group',  vetLbl:'Pediatrician',        conLbl:'Parent/Guardian',   care:true, pet:false, evs:['feed','sleep','diaper','nap','play','bath','meds','outdoor','burp','tummy','doctor','weight'], milestones:['Holds head up','Rolls over','Sits alone','Crawls','First words','Stands','First steps','Runs','Climbs stairs','Says phrases']},
+  sped:      {icon:'🌟',label:'Special Needs',  ac:'#9B59B6',acBg:'#F4E6FF',breedLbl:'Condition',  vetLbl:'Specialist/Doctor',   conLbl:'Parent/Guardian',   care:true, pet:false, evs:['feed','sleep','diaper','meds','therapy','play','sensory','doctor','bath','outdoor','weight','appointment']},
+  elder:     {icon:'👴',label:'Elderly/Senior', ac:'#E67E22',acBg:'#FEF0E3',breedLbl:'Care Level', vetLbl:'Primary Doctor',      conLbl:'Family Contact',    care:true, pet:false, evs:['feed','meds','sleep','diaper','bath','doctor','physical','social','outdoor','appointment','check','weight']},
+  adult_care:{icon:'🧑‍🦽',label:'Adult Care',   ac:'#27AE60',acBg:'#E8F8F0',breedLbl:'Condition',  vetLbl:'Case Manager',        conLbl:'Emergency Contact', care:true, pet:false, evs:['feed','meds','sleep','diaper','bath','therapy','doctor','social','outdoor','appointment','check','physical']},
+  dog:       {icon:'🐶',label:'Dog',            ac:'#C07A48',acBg:'#F5E8D8',breedLbl:'Breed',      vetLbl:'Vet/Clinic',          conLbl:'Emergency Contact', care:false,pet:true,  evs:['feed','walk','play','sleep','meds','groom','vet','train','treat','water']},
+  cat:       {icon:'🐱',label:'Cat',            ac:'#8B6BB1',acBg:'#EDE0F8',breedLbl:'Breed',      vetLbl:'Vet/Clinic',          conLbl:'Emergency Contact', care:false,pet:true,  evs:['feed','water','play','sleep','meds','groom','litter','vet','brush']},
+  bird:      {icon:'🐦',label:'Bird',           ac:'#D4950A',acBg:'#FFF0CC',breedLbl:'Species',    vetLbl:'Avian Vet',           conLbl:'Emergency Contact', care:false,pet:true,  evs:['feed','water','play','sleep','meds','clean','vet','social','cover']},
+  rabbit:    {icon:'🐰',label:'Rabbit',         ac:'#3A9A72',acBg:'#D5F0E5',breedLbl:'Breed',      vetLbl:'Vet/Clinic',          conLbl:'Emergency Contact', care:false,pet:true,  evs:['feed','water','hay','play','sleep','meds','clean','vet','handle']},
+  fish:      {icon:'🐠',label:'Fish',           ac:'#2E7DC4',acBg:'#D4E8F8',breedLbl:'Species',    vetLbl:'Aquatic Vet',         conLbl:'Emergency Contact', care:false,pet:true,  evs:['feed','water','clean','meds','test','check','lights']},
+  reptile:   {icon:'🦎',label:'Reptile',        ac:'#5C8040',acBg:'#DDF0D0',breedLbl:'Species',    vetLbl:'Exotic Vet',          conLbl:'Emergency Contact', care:false,pet:true,  evs:['feed','water','uvb','heat','meds','clean','vet','handle','shed']},
+  hamster:   {icon:'🐹',label:'Hamster',        ac:'#C26030',acBg:'#FAE3D5',breedLbl:'Breed',      vetLbl:'Vet/Clinic',          conLbl:'Emergency Contact', care:false,pet:true,  evs:['feed','water','play','sleep','clean','check','handle']},
+  guinea:    {icon:'🐾',label:'Guinea Pig',     ac:'#B04E80',acBg:'#F5D8E8',breedLbl:'Breed',      vetLbl:'Vet/Clinic',          conLbl:'Emergency Contact', care:false,pet:true,  evs:['feed','water','hay','play','sleep','meds','clean','vet','handle']},
+  other:     {icon:'🐾',label:'Other Pet',      ac:'#6A6A6A',acBg:'#EBEBEB',breedLbl:'Species',    vetLbl:'Vet/Clinic',          conLbl:'Emergency Contact', care:false,pet:true,  evs:['feed','water','play','sleep','meds','clean','vet','check']},
+};
+const EVENTS = {
+  feed:{icon:'🍖',label:'Feeding',bg:'#FFF0E0'}, sleep:{icon:'🌙',label:'Sleep/Rest',bg:'#F0F0FF'},
+  diaper:{icon:'🧷',label:'Diaper Change',bg:'#FFF0FA'}, nap:{icon:'😴',label:'Nap Time',bg:'#EEF0FF'},
+  play:{icon:'🎾',label:'Play Time',bg:'#E8F0FF'}, bath:{icon:'🛁',label:'Bath Time',bg:'#E0F0FF'},
+  meds:{icon:'💊',label:'Medication',bg:'#FFF0F0'}, outdoor:{icon:'🌤️',label:'Outdoor Time',bg:'#F0FFF0'},
+  burp:{icon:'🫧',label:'Burping',bg:'#F5EFFF'}, tummy:{icon:'🤸',label:'Tummy Time',bg:'#FFF8E0'},
+  doctor:{icon:'👨‍⚕️',label:'Doctor Visit',bg:'#E8F8FF'}, weight:{icon:'⚖️',label:'Weight Check',bg:'#F0F8E0'},
+  walk:{icon:'🦮',label:'Walk/Outing',bg:'#E8F5E0'}, water:{icon:'💧',label:'Water',bg:'#E0F4FF'},
+  groom:{icon:'✂️',label:'Grooming',bg:'#F5E8FF'}, vet:{icon:'🏥',label:'Vet Visit',bg:'#FFFAE0'},
+  train:{icon:'🏅',label:'Training',bg:'#E8FFE8'}, treat:{icon:'🦴',label:'Treat/Reward',bg:'#FFF5E0'},
+  litter:{icon:'🪣',label:'Litter Box',bg:'#F5EDE0'}, brush:{icon:'🪮',label:'Brushing',bg:'#F0E8FF'},
+  hay:{icon:'🌾',label:'Hay/Grass',bg:'#F5F5E0'}, clean:{icon:'🧹',label:'Clean Habitat',bg:'#F0F5E8'},
+  social:{icon:'🫶',label:'Socialization',bg:'#FFE8F0'}, cover:{icon:'🌑',label:'Cover Cage',bg:'#F0F0F5'},
+  handle:{icon:'🤲',label:'Handling/Bond',bg:'#FFF0E8'}, test:{icon:'🧪',label:'Water Test',bg:'#E0F8FF'},
+  lights:{icon:'💡',label:'Lights On/Off',bg:'#FFFDE0'}, uvb:{icon:'☀️',label:'UVB Lamp',bg:'#FFFAE0'},
+  heat:{icon:'🔥',label:'Heat Check',bg:'#FFE8E0'}, shed:{icon:'🐍',label:'Shed Check',bg:'#F0F5E8'},
+  check:{icon:'👁️',label:'Health Check',bg:'#F0F8E0'}, therapy:{icon:'🧩',label:'Therapy',bg:'#F0E8FF'},
+  sensory:{icon:'🎶',label:'Sensory Activity',bg:'#FFF0F8'}, appointment:{icon:'📋',label:'Appointment',bg:'#E8F8FF'},
+  physical:{icon:'🏃',label:'Physical Activity',bg:'#E8FFE8'},
+};
+const CAT_CONFIG = {
+  dog_park:    {icon:'🐕',label:'Dog Parks',        color:'#4A9068',baby:false,terms:['dog park','dog run','off-leash dog area']},
+  veterinary:  {icon:'🏥',label:'Vets',             color:'#C44A4A',baby:false,terms:['veterinary clinic','animal hospital','vet clinic']},
+  pet_store:   {icon:'🐾',label:'Pet Stores',       color:'#C07A48',baby:false,terms:['pet store','petco','petsmart','pet supply']},
+  pet_hotel:   {icon:'🏨',label:'Pet-Friendly Hotels',color:'#C07A48',baby:false,terms:['pet friendly hotel','hotel pets allowed']},
+  pet_waste:   {icon:'🗑️',label:'Waste Stations',   color:'#6A6A6A',baby:false,terms:['dog waste station','dog toilet']},
+  hospital:    {icon:'🏥',label:'Hospitals',        color:'#C44A4A',baby:true, terms:['hospital','emergency room','urgent care','medical center']},
+  park:        {icon:'🌳',label:'Parks',            color:'#4A9068',baby:true, terms:['public park','city park','nature park']},
+  playground:  {icon:'🛝',label:'Playgrounds',      color:'#5B8DD9',baby:true, terms:['playground','play area','children playground']},
+  pharmacy:    {icon:'💊',label:'Pharmacies',       color:'#8B6BB1',baby:true, terms:['pharmacy','cvs','walgreens','rite aid','drugstore']},
+  special_needs:{icon:'🌟',label:'Special Needs Centers',color:'#9B59B6',baby:true,terms:['special education center','autism center','disability services']},
+  senior_care: {icon:'👴',label:'Senior Care',      color:'#E67E22',baby:true, terms:['nursing home','senior care','assisted living','memory care']},
+  trail:       {icon:'🥾',label:'Trails',           color:'#4A9068',baby:false,terms:['hiking trail','nature trail','trailhead']},
+};
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MOODS = ['😄 Great','🙂 Good','😐 Okay','😔 Low','😤 Agitated','😰 Anxious','😴 Tired','😢 Upset'];
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  STATE
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+const A = {
+  profiles: [],
+  selected: null,
+  filter: 'all',
+  tab: 'schedule',
+  view: 'empty',
+  dark: localStorage.getItem('nl_dark') === '1',
+  notif: false,
+  timers: {},
+  pin: localStorage.getItem('nl_pin') || null,
+  pinMode: null, // 'set-1' | 'set-2' | 'check' | 'remove'
+  pinFirst: '',
+  pinEntry: '',
+  pinCallback: null,
+  cal: { year: new Date().getFullYear(), month: new Date().getMonth(), sel: null, events: [] },
+  mapReady: false,
+  lat: null, lng: null,
+  places: [], activeCat: 'dog_park',
+  routing: null,
+  mapMarkers: [],
+};
+let leafletMap = null, userMarker = null;
+
+// Apply saved dark mode
+if (A.dark) document.body.setAttribute('data-theme','dark');
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  UTILS
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+function esc(s) { return s ? String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;') : ''; }
+function fmtTime(t) {
+  if (!t) return '';
+  const [h,m] = t.split(':').map(Number);
+  return `${h%12||12}:${String(m).padStart(2,'0')} ${h>=12?'PM':'AM'}`;
+}
+function nowMins() { const n=new Date(); return n.getHours()*60+n.getMinutes(); }
+function toMins(t) { const [h,m]=t.split(':').map(Number); return h*60+m; }
+function gp(id) { return A.profiles.find(p=>p.id===id); }
+function tm(type) { return TYPES[type]||TYPES.other; }
+function ev(type) { return EVENTS[type]||{icon:'📌',label:type,bg:'#F5F5F5'}; }
+function progress(p) {
+  const t=p.events.length, d=p.events.filter(e=>p.checked[e.id]).length;
+  return {t,d,pct:t?Math.round(d/t*100):0};
+}
+function todayStr() {
+  const n=new Date();
+  return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
+}
+function filteredProfiles() {
+  if (A.filter==='child') return A.profiles.filter(p=>['baby','sped'].includes(p.type));
+  if (A.filter==='adult') return A.profiles.filter(p=>['elder','adult_care'].includes(p.type));
+  if (A.filter==='pet') return A.profiles.filter(p=>tm(p.type).pet);
+  return A.profiles;
+}
+function distKm(la1,lo1,la2,lo2) {
+  const R=6371,dL=(la2-la1)*Math.PI/180,dO=(lo2-lo1)*Math.PI/180;
+  const a=Math.sin(dL/2)**2+Math.cos(la1*Math.PI/180)*Math.cos(la2*Math.PI/180)*Math.sin(dO/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+function fmtDist(d) { return d<1?`${Math.round(d*1000)}m`:d<10?`${d.toFixed(1)}km`:`${Math.round(d)}km`; }
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  TOAST
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function toast(msg, type='', icon='🪺', dur=4000) {
+  const c = document.getElementById('toastContainer');
+  const el = document.createElement('div');
+  el.className = 'toast' + (type ? ' '+type : '');
+  el.innerHTML = `<span style="font-size:15px;flex-shrink:0">${icon}</span><span>${msg}</span>`;
+  c.appendChild(el);
+  setTimeout(() => { el.style.animation='slideOut .22s ease forwards'; setTimeout(()=>el.remove(),230); }, dur);
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  DARK MODE
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function toggleDark() {
+  A.dark = !A.dark;
+  document.body.setAttribute('data-theme', A.dark ? 'dark' : 'light');
+  localStorage.setItem('nl_dark', A.dark ? '1' : '0');
+  document.getElementById('darkBtn').textContent = A.dark ? '☀️ Light' : '🌙 Dark';
+}
+// Set correct initial label
+document.getElementById('darkBtn').textContent = A.dark ? '☀️ Light' : '🌙 Dark';
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  NOTIFICATIONS
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function enableNotifs() {
+  if (!('Notification' in window)) { toast('Browser does not support notifications.','warn','⚠️'); return; }
+  if (Notification.permission === 'granted') { A.notif=true; updateNotifUI(); toast('Reminders already enabled!','ok','🔔'); return; }
+  Notification.requestPermission().then(p => {
+    if (p==='granted') { A.notif=true; updateNotifUI(); toast('Reminders enabled!','ok','🔔'); }
+    else toast('Permission denied.','warn','⚠️');
+  });
+}
+function updateNotifUI() {
+  const d=document.getElementById('notifDot'), t=document.getElementById('notifText');
+  if (A.notif && Notification.permission==='granted') { d.className='notif-dot on'; t.textContent='Reminders active'; }
+  else { d.className='notif-dot'; t.textContent='Reminders off'; }
+}
+function armTimer(profile, evItem) {
+  const key=`${profile.id}_${evItem.id}`;
+  if (A.timers[key]) clearTimeout(A.timers[key]);
+  if (!evItem.reminder) return;
+  const ms = (toMins(evItem.time) - nowMins()) * 60000;
+  if (ms <= 0) return;
+  const e = ev(evItem.type);
+  A.timers[key] = setTimeout(() => {
+    if (A.notif && Notification.permission==='granted') {
+      const n = new Notification(`${e.icon} ${profile.name} — ${e.label}`, {body: evItem.note||`At ${fmtTime(evItem.time)}`});
+      n.onclick = () => { selectProfile(profile.id); window.focus(); };
+    }
+    toast(`⏰ <b>${esc(profile.name)}</b> — ${e.icon} ${e.label}`,'info',e.icon,8000);
+    delete A.timers[key]; render();
+  }, ms);
+}
+function cancelTimer(pid,eid) { const k=`${pid}_${eid}`; if(A.timers[k]){clearTimeout(A.timers[k]);delete A.timers[k];} }
+if (Notification.permission==='granted') A.notif=true;
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  PIN LOCK
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function buildKeypad() {
+  const pad = document.getElementById('pinKeypad');
+  // keys: 1 2 3 / 4 5 6 / 7 8 9 / blank 0 del
+  const keys = [1,2,3,4,5,6,7,8,9,'blank',0,'del'];
+  pad.innerHTML = keys.map(k => {
+    if (k==='blank') return '<div class="pin-key key-blank"></div>';
+    if (k==='del') return `<button class="pin-key key-del" onclick="pinKeyPress('del')">⌫</button>`;
+    return `<button class="pin-key" onclick="pinKeyPress(${k})">${k}</button>`;
+  }).join('');
+}
+function updatePinDots(error=false) {
+  const dotsEl = document.getElementById('pinDots');
+  for (let i=0;i<4;i++) {
+    const d = document.getElementById('pd'+i);
+    d.className = 'pin-dot' + (A.pinEntry.length > i ? ' filled' : '') + (error ? ' error-dot' : '');
+  }
+  if (error) { dotsEl.classList.add('shaking'); setTimeout(()=>dotsEl.classList.remove('shaking'),400); }
+}
+function showPinOverlay(emoji, title, sub, showCancel=true) {
+  document.getElementById('pinEmoji').textContent = emoji;
+  document.getElementById('pinTitle').textContent = title;
+  document.getElementById('pinSub').textContent = sub;
+  document.getElementById('pinCancelBtn').style.display = showCancel ? 'inline-block' : 'none';
+  A.pinEntry = '';
+  updatePinDots();
+  buildKeypad();
+  document.getElementById('pinOverlay').classList.add('show');
+}
+function pinCancel() {
+  document.getElementById('pinOverlay').classList.remove('show');
+  A.pinEntry=''; A.pinFirst=''; A.pinMode=null; A.pinCallback=null;
+}
+function pinKeyPress(k) {
+  if (k==='del') {
+    A.pinEntry = A.pinEntry.slice(0,-1);
+    updatePinDots();
+    return;
+  }
+  if (A.pinEntry.length >= 4) return;
+  A.pinEntry += String(k);
+  updatePinDots();
+  if (A.pinEntry.length === 4) {
+    setTimeout(() => handlePinComplete(), 120);
+  }
+}
+function handlePinComplete() {
+  if (A.pinMode === 'set-1') {
+    // Save first entry, ask to confirm
+    A.pinFirst = A.pinEntry;
+    A.pinEntry = '';
+    A.pinMode = 'set-2';
+    document.getElementById('pinTitle').textContent = 'Confirm PIN';
+    document.getElementById('pinSub').textContent = 'Enter the same PIN again';
+    updatePinDots();
+  } else if (A.pinMode === 'set-2') {
+    if (A.pinEntry === A.pinFirst) {
+      A.pin = A.pinEntry;
+      localStorage.setItem('nl_pin', A.pin);
+      toast('🔒 PIN set! NestLog is now protected.','ok');
+      pinCancel();
+      document.getElementById('pinBtn').textContent = '🔓 Remove PIN';
+    } else {
+      updatePinDots(true);
+      document.getElementById('pinSub').textContent = "PINs don't match — try again";
+      setTimeout(() => {
+        A.pinEntry=''; A.pinFirst=''; A.pinMode='set-1';
+        document.getElementById('pinTitle').textContent='Set New PIN';
+        document.getElementById('pinSub').textContent='Choose a 4-digit PIN';
+        updatePinDots();
+      }, 800);
+    }
+  } else if (A.pinMode === 'check') {
+    if (A.pinEntry === A.pin) {
+      pinCancel();
+      toast('✓ Unlocked','ok');
+      if (A.pinCallback) { A.pinCallback(); A.pinCallback=null; }
+    } else {
+      updatePinDots(true);
+      document.getElementById('pinSub').textContent = 'Incorrect PIN — try again';
+      setTimeout(() => { A.pinEntry=''; updatePinDots(); document.getElementById('pinSub').textContent='Enter your 4-digit PIN'; }, 700);
+    }
+  } else if (A.pinMode === 'remove') {
+    if (A.pinEntry === A.pin) {
+      A.pin=null; localStorage.removeItem('nl_pin');
+      toast('🔓 PIN removed.','ok');
+      pinCancel();
+      document.getElementById('pinBtn').textContent = '🔒 Set PIN';
+    } else {
+      updatePinDots(true);
+      document.getElementById('pinSub').textContent = 'Incorrect — try again';
+      setTimeout(() => { A.pinEntry=''; updatePinDots(); document.getElementById('pinSub').textContent='Enter current PIN to remove it'; }, 700);
+    }
+  }
+}
+function openPinFlow() {
+  if (A.pin) {
+    // PIN exists — ask to remove it
+    A.pinMode='remove'; A.pinEntry=''; A.pinFirst='';
+    showPinOverlay('🔓','Remove PIN','Enter your current PIN to remove it');
+  } else {
+    // No PIN — set one
+    A.pinMode='set-1'; A.pinEntry=''; A.pinFirst='';
+    showPinOverlay('🔐','Set New PIN','Choose a 4-digit PIN to protect NestLog');
+  }
+}
+// Keyboard support
+document.addEventListener('keydown', e => {
+  const overlay = document.getElementById('pinOverlay');
+  if (!overlay.classList.contains('show')) return;
+  if (e.key >= '0' && e.key <= '9') { e.preventDefault(); pinKeyPress(parseInt(e.key)); }
+  else if (e.key==='Backspace') { e.preventDefault(); pinKeyPress('del'); }
+  else if (e.key==='Escape') { pinCancel(); }
+});
+// Set initial PIN button label
+document.getElementById('pinBtn').textContent = A.pin ? '🔓 Remove PIN' : '🔒 Set PIN';
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  PROFILE MODAL
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function openProfileModal() {
+  ['m-name','m-breed','m-age','m-weight','m-vet','m-contact','m-allergy'].forEach(id => {
+    const el=document.getElementById(id); if(el) el.value='';
+  });
+  document.getElementById('m-type').value='baby';
+  onModalTypeChange();
+  document.getElementById('profileModal').style.display='flex';
+  setTimeout(()=>document.getElementById('m-name').focus(), 60);
+}
+function closeProfileModal() { document.getElementById('profileModal').style.display='none'; }
+function onModalTypeChange() {
+  const t=document.getElementById('m-type').value, m=tm(t);
+  document.getElementById('m-breed-lbl').textContent=m.breedLbl;
+  document.getElementById('m-breed').placeholder=t==='baby'?'e.g. 6-9 months':t==='sped'?'e.g. Autism Spectrum':t==='elder'?'e.g. Assisted Level 2':'e.g. Labrador';
+  document.getElementById('m-vet-lbl').textContent=m.vetLbl;
+  document.getElementById('m-contact-lbl').textContent=m.conLbl;
+}
+function saveProfile() {
+  const name=document.getElementById('m-name').value.trim();
+  if (!name) { document.getElementById('m-name').focus(); toast('Please enter a name!','warn','⚠️'); return; }
+  const type=document.getElementById('m-type').value;
+  const m=tm(type);
+  const p = {
+    id:uid(), name, type,
+    breed:document.getElementById('m-breed').value.trim(),
+    age:document.getElementById('m-age').value.trim(),
+    weight:document.getElementById('m-weight').value.trim(),
+    vet:document.getElementById('m-vet').value.trim(),
+    contact:document.getElementById('m-contact').value.trim(),
+    allergies:document.getElementById('m-allergy').value.trim(),
+    notes:'', events:[], checked:{}, tags:[],
+    feedTimes:[], sleepTimes:[], napTimes:[], walkTimes:[], bathTimes:[],
+    diaperInterval:'', feedAmt:'', waterAmt:'', sleepDur:'', napDur:'', actNote:'', medNote:'', portNote:'',
+    diaperLog:[], feedLog:[], sleepLog:[], weightLog:[], vitalLog:[], moodLog:[],
+    seizureLog:[], incidentLog:[], vaccines:[], groomLog:[], shifts:[], woundLog:[], bowelLog:[],
+    milestones: (m.milestones||[]).map(ml=>({label:ml,done:false,date:''})),
+  };
+  A.profiles.push(p);
+  A.selected = p.id;
+  A.tab = m.care ? 'caretrack' : 'schedule';
+  A.view = 'detail';
+  closeProfileModal();
+  toast(`${m.icon} <b>${esc(name)}</b> added!`,'ok');
+  render();
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  NAVIGATION
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function setView(v) {
+  A.view=v; A.selected=null;
+  ['calendar','map'].forEach(x=>{
+    document.getElementById('nav-'+x).className='sb-btn'+(v===x?' active':'');
+  });
+  ['all','child','adult','pet'].forEach(x=>{
+    const el=document.getElementById('f-'+x); if(el) el.className='sb-btn';
+  });
+  render();
+  if (v==='map') setTimeout(()=>{ initMap(); if(leafletMap)leafletMap.invalidateSize(); },80);
+  if (v==='calendar') setTimeout(renderCalendar, 50);
+}
+function setFilter(f) {
+  A.filter=f;
+  ['all','child','adult','pet'].forEach(x=>{
+    document.getElementById('f-'+x).className='sb-btn'+(f===x?' active':'');
+  });
+  ['calendar','map'].forEach(x=>{
+    document.getElementById('nav-'+x).className='sb-btn';
+  });
+  render();
+}
+function setTab(t) { A.tab=t; render(); }
+function selectProfile(id) {
+  A.selected=id; A.view='detail';
+  const p=gp(id); if(p) A.tab=tm(p.type).care?'caretrack':'schedule';
+  ['all','child','adult','pet'].forEach(x=>{
+    const el=document.getElementById('f-'+x); if(el) el.className='sb-btn';
+  });
+  ['calendar','map'].forEach(x=>{
+    document.getElementById('nav-'+x).className='sb-btn';
+  });
+  render();
+}
+function deleteProfile(id) {
+  const p=gp(id); if(!p) return;
+  if(!confirm(`Remove ${p.name}? This cannot be undone.`)) return;
+  p.events.forEach(e=>cancelTimer(id,e.id));
+  A.profiles=A.profiles.filter(x=>x.id!==id);
+  if(A.selected===id){A.selected=null;A.view='empty';}
+  render();
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  EVENTS (SCHEDULE)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function addEvent(pid) {
+  const p=gp(pid); if(!p) return;
+  const time=document.getElementById('ev-time')?.value;
+  const type=document.getElementById('ev-type')?.value;
+  const note=document.getElementById('ev-note')?.value.trim()||'';
+  const reminder=document.getElementById('ev-reminder')?.checked||false;
+  if(!time||!type){toast('Set a time and type!','warn','⚠️');return;}
+  const item={id:uid(),time,type,note,reminder};
+  p.events.push(item); p.events.sort((a,b)=>a.time.localeCompare(b.time));
+  if(reminder){if(!A.notif)enableNotifs();else armTimer(p,item);}
+  document.getElementById('ev-time').value='';
+  document.getElementById('ev-note').value='';
+  document.getElementById('ev-reminder').checked=false;
+  toast(`${ev(type).icon} Added at ${fmtTime(time)}!`,'ok'); render();
+}
+function deleteEvent(pid,eid) { const p=gp(pid);if(!p)return;cancelTimer(pid,eid);p.events=p.events.filter(e=>e.id!==eid);delete p.checked[eid];render(); }
+function toggleCheck(pid,eid) { const p=gp(pid);if(!p)return;p.checked[eid]=!p.checked[eid];render(); }
+function toggleReminder(pid,eid) {
+  const p=gp(pid);if(!p)return;
+  const item=p.events.find(e=>e.id===eid);if(!item)return;
+  item.reminder=!item.reminder;
+  if(item.reminder){if(!A.notif)enableNotifs();else armTimer(p,item);toast(`🔔 Reminder set for ${fmtTime(item.time)}!`,'ok');}
+  else{cancelTimer(pid,eid);toast('🔕 Reminder removed.');}
+  render();
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  CARE LOGS
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function nowTime() { const n=new Date(); return `${String(n.getHours()).padStart(2,'0')}:${String(n.getMinutes()).padStart(2,'0')}`; }
+function logEntry(pid,field,data) {
+  const p=gp(pid);if(!p)return;
+  if(!p[field])p[field]=[];
+  p[field].unshift({id:uid(),time:nowTime(),...data});
+  render();
+}
+function deleteLogEntry(pid,field,eid) {
+  const p=gp(pid);if(!p||!p[field])return;
+  p[field]=p[field].filter(x=>x.id!==eid);render();
+}
+function logDiaper(pid) {
+  const t=document.getElementById('dp-type')?.value||'wet';
+  const note=document.getElementById('dp-note')?.value.trim()||'';
+  logEntry(pid,'diaperLog',{type:t,note});
+  const nEl=document.getElementById('dp-note');if(nEl)nEl.value='';
+  toast('🧷 Diaper logged!','ok');
+}
+function logFeed(pid) {
+  const amt=document.getElementById('fd-amt')?.value.trim()||'';
+  const type=document.getElementById('fd-type')?.value||'regular';
+  const note=document.getElementById('fd-note')?.value.trim()||'';
+  logEntry(pid,'feedLog',{amt,type,note});
+  ['fd-amt','fd-note'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  toast('🍽️ Feeding logged!','ok');
+}
+function logSleep(pid,wake) { logEntry(pid,'sleepLog',{type:wake?'wake':'sleep'}); toast(wake?'☀️ Awake logged!':'🌙 Sleep logged!','ok'); }
+function logWeight(pid) {
+  const val=document.getElementById('wt-val')?.value.trim();
+  if(!val){toast('Enter weight!','warn','⚠️');return;}
+  const unit=document.getElementById('wt-unit')?.value||'lbs';
+  const p=gp(pid);if(!p)return;
+  if(!p.weightLog)p.weightLog=[];
+  const date=new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+  p.weightLog.unshift({id:uid(),date,val,unit});
+  const vEl=document.getElementById('wt-val');if(vEl)vEl.value='';
+  toast('⚖️ Weight logged!','ok');render();
+}
+function logVitals(pid) {
+  const bp=document.getElementById('vt-bp')?.value.trim()||'';
+  const temp=document.getElementById('vt-temp')?.value.trim()||'';
+  const o2=document.getElementById('vt-o2')?.value.trim()||'';
+  const hr=document.getElementById('vt-hr')?.value.trim()||'';
+  if(!bp&&!temp&&!o2&&!hr){toast('Enter at least one vital!','warn','⚠️');return;}
+  const summary=[bp&&`BP:${bp}`,temp&&`Temp:${temp}°F`,o2&&`O2:${o2}%`,hr&&`HR:${hr}bpm`].filter(Boolean).join(' · ');
+  logEntry(pid,'vitalLog',{bp,temp,o2,hr,summary});
+  ['vt-bp','vt-temp','vt-o2','vt-hr'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  toast('🩺 Vitals logged!','ok');
+}
+function logMood(pid,mood) {
+  const pain=parseInt(document.getElementById('pain-display')?.textContent)||0;
+  logEntry(pid,'moodLog',{mood,pain});toast(`${mood.split(' ')[0]} Mood logged!`,'ok');
+}
+function setPain(pid,v) {
+  document.getElementById('pain-display').textContent=v;
+  document.querySelectorAll('.pain-btn').forEach((b,i)=>{
+    const n=i+1;b.className='pain-btn'+(n<=v?' sel':'');
+    const cols=['#4A9068','#5A9068','#7A9048','#9A8848','#BA7848','#C46848','#C44A4A','#B44040','#A43030','#8A2020'];
+    if(n<=v)b.style.background=cols[v-1];else{b.style.background='';b.style.borderColor='';}
+  });
+}
+function logSeizure(pid) {
+  const type=document.getElementById('sz-type')?.value||'tonic-clonic';
+  const dur=parseInt(document.getElementById('sz-dur')?.value)||0;
+  const trigger=document.getElementById('sz-trigger')?.value.trim()||'';
+  logEntry(pid,'seizureLog',{type,duration:dur,trigger});
+  ['sz-dur','sz-trigger'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  toast('⚡ Seizure logged!','ok');
+}
+function logIncident(pid) {
+  const type=document.getElementById('inc-type')?.value||'fall';
+  const note=document.getElementById('inc-note')?.value.trim()||'';
+  logEntry(pid,'incidentLog',{type,note});
+  const nEl=document.getElementById('inc-note');if(nEl)nEl.value='';
+  toast('📋 Incident logged!','ok');
+}
+function logBowel(pid) {
+  const type=document.getElementById('bw-type')?.value||'normal';
+  const note=document.getElementById('bw-note')?.value.trim()||'';
+  logEntry(pid,'bowelLog',{type,note});
+  const nEl=document.getElementById('bw-note');if(nEl)nEl.value='';
+  toast('💩 Bowel logged!','ok');
+}
+function logVaccine(pid) {
+  const name=document.getElementById('vac-name')?.value.trim();
+  if(!name){toast('Enter vaccine name!','warn','⚠️');return;}
+  const date=document.getElementById('vac-date')?.value||new Date().toLocaleDateString();
+  const next=document.getElementById('vac-next')?.value.trim()||'';
+  const p=gp(pid);if(!p)return;if(!p.vaccines)p.vaccines=[];
+  p.vaccines.unshift({id:uid(),name,date,next});
+  ['vac-name','vac-next'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  toast('💉 Vaccine recorded!','ok');render();
+}
+function logGroom(pid) {
+  const type=document.getElementById('gr-type')?.value||'brushing';
+  const note=document.getElementById('gr-note')?.value.trim()||'';
+  const p=gp(pid);if(!p)return;if(!p.groomLog)p.groomLog=[];
+  const date=new Date().toLocaleDateString('en-US',{month:'short',day:'numeric'});
+  p.groomLog.unshift({id:uid(),date,type,note});
+  const nEl=document.getElementById('gr-note');if(nEl)nEl.value='';
+  toast('✂️ Grooming logged!','ok');render();
+}
+function logShift(pid) {
+  const who=document.getElementById('sh-who')?.value.trim();
+  if(!who){toast('Enter caregiver name!','warn','⚠️');return;}
+  const note=document.getElementById('sh-note')?.value.trim()||'';
+  const p=gp(pid);if(!p)return;if(!p.shifts)p.shifts=[];
+  const time=new Date().toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+  p.shifts.unshift({id:uid(),time,who,note});
+  ['sh-who','sh-note'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});
+  toast('👥 Shift handoff logged!','ok');render();
+}
+function toggleMilestone(pid,idx) {
+  const p=gp(pid);if(!p||!p.milestones)return;
+  const ms=p.milestones[idx];ms.done=!ms.done;
+  if(ms.done&&!ms.date)ms.date=new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+  else if(!ms.done)ms.date='';
+  toast(ms.done?`🎉 Milestone: ${ms.label}`:'Milestone unmarked.','ok');render();
+}
+function addChip(pid,field) {
+  const el=document.getElementById('chip-'+field);if(!el)return;
+  const v=el.value.trim();if(!v)return;
+  const p=gp(pid);if(!p)return;
+  if(!p[field])p[field]=[];p[field].push(v);el.value='';render();
+}
+function removeChip(pid,field,idx) { const p=gp(pid);if(!p||!p[field])return;p[field].splice(idx,1);render(); }
+function updateField(pid,field,val) { const p=gp(pid);if(p)p[field]=val; }
+function addTag(pid) {
+  const el=document.getElementById('tag-input');if(!el)return;
+  const v=el.value.trim();if(!v)return;
+  const p=gp(pid);if(!p)return;p.tags.push(v);el.value='';render();
+}
+function removeTag(pid,idx) { const p=gp(pid);if(p){p.tags.splice(idx,1);render();} }
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  CALENDAR
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function calPrev(){A.cal.month--;if(A.cal.month<0){A.cal.month=11;A.cal.year--;}renderCalendar();}
+function calNext(){A.cal.month++;if(A.cal.month>11){A.cal.month=0;A.cal.year++;}renderCalendar();}
+function calSelectDay(ds){A.cal.sel=A.cal.sel===ds?null:ds;renderCalendar();}
+function addCalEvent() {
+  const titleEl=document.getElementById('cal-title');
+  const timeEl=document.getElementById('cal-time');
+  const whoEl=document.getElementById('cal-who');
+  if(!A.cal.sel){toast('Select a day first!','warn','⚠️');return;}
+  const title=titleEl?.value.trim();if(!title){toast('Enter a title!','warn','⚠️');return;}
+  A.cal.events.push({id:uid(),date:A.cal.sel,title,time:timeEl?.value||'',who:whoEl?.value||''});
+  A.cal.events.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time));
+  if(titleEl)titleEl.value='';if(timeEl)timeEl.value='';
+  document.getElementById('cal-badge').textContent=A.cal.events.length;
+  toast('📅 Event added!','ok');renderCalendar();
+}
+function deleteCalEvent(id){A.cal.events=A.cal.events.filter(e=>e.id!==id);document.getElementById('cal-badge').textContent=A.cal.events.length;renderCalendar();}
+function renderCalendar() {
+  const body=document.getElementById('calendarBody');if(!body)return;
+  const {year,month,sel,events}=A.cal;
+  const firstDay=new Date(year,month,1).getDay();
+  const daysInMonth=new Date(year,month+1,0).getDate();
+  const daysInPrev=new Date(year,month,0).getDate();
+  const td=todayStr();
+  document.getElementById('cal-badge').textContent=events.length;
+  const profOpts=A.profiles.map(p=>`<option value="${esc(p.name)}">${tm(p.type).icon} ${esc(p.name)}</option>`).join('');
+  let cells='';
+  for(let i=firstDay-1;i>=0;i--) cells+=`<div class="cal-cell other"><div class="cal-day-num">${daysInPrev-i}</div></div>`;
+  for(let d=1;d<=daysInMonth;d++){
+    const ds=`${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const isT=ds===td,isSel=ds===sel;
+    const dayEvs=events.filter(e=>e.date===ds);
+    const dots=dayEvs.slice(0,3).map(e=>`<div class="cal-ev-pill" style="background:#EBF0FB;color:#3D5FA0">${e.time?fmtTime(e.time)+' ':''}${esc(e.title.substring(0,10))}</div>`).join('');
+    cells+=`<div class="cal-cell${isT?' today':''}${isSel?' selected':''}" onclick="calSelectDay('${ds}')">
+      <div class="cal-day-num">${d}</div>${dots}
+      ${dayEvs.length>3?`<div style="font-size:9px;color:var(--t3)">+${dayEvs.length-3}</div>`:''}
+    </div>`;
+  }
+  const rem=(7-(firstDay+daysInMonth)%7)%7;
+  for(let d=1;d<=rem;d++) cells+=`<div class="cal-cell other"><div class="cal-day-num">${d}</div></div>`;
+  let selPanel='';
+  if(sel){
+    const [sy,sm,sd]=sel.split('-').map(Number);
+    const label=new Date(sy,sm-1,sd).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+    const selEvs=events.filter(e=>e.date===sel);
+    const profEvs=sel===td?A.profiles.flatMap(p=>p.events.map(e=>({...e,profName:p.name,profType:p.type}))):[];
+    selPanel=`<div class="cal-sel-box">
+      <div class="cal-sel-head"><div class="serif" style="font-size:14px">📌 ${esc(label)}</div><div style="font-size:11px;color:var(--t3)">${selEvs.length} event${selEvs.length!==1?'s':''}</div></div>
+      <div class="cal-sel-list">
+        ${selEvs.map(e=>`<div class="cal-ev-row"><div class="cal-ev-time">${e.time?fmtTime(e.time):'All day'}</div><div class="cal-ev-icon" style="font-size:15px;flex-shrink:0">📅</div><div class="cal-ev-info"><div class="cal-ev-name">${esc(e.title)}</div><div class="cal-ev-who">${esc(e.who)||'General'}</div></div><button class="cal-ev-del" onclick="deleteCalEvent('${e.id}')">×</button></div>`).join('')}
+        ${profEvs.slice(0,4).map(e=>{const m2=ev(e.type);return`<div class="cal-ev-row" style="opacity:.6"><div class="cal-ev-time">${fmtTime(e.time)}</div><div style="font-size:15px;flex-shrink:0">${m2.icon}</div><div class="cal-ev-info"><div class="cal-ev-name">${m2.label}</div><div class="cal-ev-who">${tm(e.profType).icon} ${esc(e.profName)}</div></div></div>`;}).join('')}
+        ${!selEvs.length&&!profEvs.length?'<div style="color:var(--t3);font-size:12px;padding:6px 0">No events. Add one below!</div>':''}
+      </div>
+      <div class="cal-add-row">
+        <div class="f-group" style="flex:2;min-width:120px"><label>Title</label><input class="f-inp" id="cal-title" placeholder="Doctor appointment..."></div>
+        <div class="f-group" style="width:100px;flex-shrink:0"><label>Time</label><input type="time" class="f-inp" id="cal-time"></div>
+        <div class="f-group" style="flex:1;min-width:90px"><label>Who</label><select class="f-sel" id="cal-who" style="font-size:12px"><option value="">Anyone</option>${profOpts}</select></div>
+        <button class="btn btn-dark btn-sm" onclick="addCalEvent()" style="align-self:flex-end">+ Add</button>
+      </div>
+    </div>`;
+  }
+  body.innerHTML=`<div class="cal-nav-row">
+    <div class="serif" style="font-size:18px">${MONTHS[month]} ${year}</div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <span style="font-size:11px;color:var(--t3)">${events.length} event${events.length!==1?'s':''}</span>
+      <div class="cal-nav-btns"><button class="cal-nav-btn" onclick="calPrev()">‹</button><button class="cal-nav-btn" onclick="calNext()">›</button></div>
+    </div>
+  </div>
+  <div class="cal-grid">${DAYS.map(d=>`<div class="cal-dow">${d}</div>`).join('')}${cells}</div>${selPanel}`;
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  MAP
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function initMap() {
+  if (A.mapReady) return; A.mapReady=true;
+  leafletMap=L.map('map',{zoomControl:true});
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19}).addTo(leafletMap);
+  getLocation();
+}
+function getLocation() {
+  showLoader('Getting your location...');
+  if(!navigator.geolocation){useDefaultLocation();return;}
+  navigator.geolocation.getCurrentPosition(
+    pos=>{A.lat=pos.coords.latitude;A.lng=pos.coords.longitude;leafletMap.setView([A.lat,A.lng],14);placeUserMarker();hideLoader();document.getElementById('locTag').style.display='inline';const c=document.querySelector('.cat-pill.on');if(c)runSearch(c.dataset.cat);},
+    ()=>useDefaultLocation(),
+    {enableHighAccuracy:true,timeout:8000,maximumAge:60000}
+  );
+}
+function useDefaultLocation() {A.lat=40.7128;A.lng=-74.006;leafletMap.setView([A.lat,A.lng],13);placeUserMarker();hideLoader();showMapErr('📍 Using NYC as default — allow location for real results');const c=document.querySelector('.cat-pill.on');if(c)runSearch(c.dataset.cat);}
+function placeUserMarker() {
+  if(userMarker)userMarker.remove();
+  const icon=L.divIcon({html:'<div style="width:14px;height:14px;border-radius:50%;background:#5B8DD9;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.3)"></div>',iconSize:[14,14],iconAnchor:[7,7],className:''});
+  userMarker=L.marker([A.lat,A.lng],{icon,zIndexOffset:1000}).addTo(leafletMap).bindPopup('<b>📍 You are here</b>');
+}
+function selectCat(btn) {
+  document.querySelectorAll('.cat-pill').forEach(c=>c.classList.remove('on'));
+  btn.classList.add('on');A.activeCat=btn.dataset.cat;
+  if(!A.lat){toast('Getting your location...','warn','📍');return;}
+  runSearch(A.activeCat);
+}
+function doMapSearch() {
+  const q=document.getElementById('mapSearchInput').value.trim();
+  if(!q||!A.lat)return;
+  searchNominatim([q],{icon:'📍',label:q,color:'#555',baby:false});
+}
+async function runSearch(cat) {
+  const cfg=CAT_CONFIG[cat];if(!cfg)return;
+  document.getElementById('mapPanelTitle').textContent=`${cfg.icon} ${cfg.label}`;
+  document.getElementById('mapPanelCount').textContent='Searching...';
+  document.getElementById('mapPlaceList').innerHTML='';
+  showLoader(`Finding ${cfg.label}...`);
+  clearMapMarkers();closeDir();
+  await searchNominatim(cfg.terms,cfg);
+}
+async function searchNominatim(terms,cfg) {
+  const all=[],seen=new Set();
+  for(const term of terms){
+    try{
+      const url=`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(term)}&format=json&limit=12&addressdetails=1&extratags=1&viewbox=${A.lng-0.18},${A.lat+0.18},${A.lng+0.18},${A.lat-0.18}&bounded=0&accept-language=en`;
+      const res=await fetch(url,{headers:{'Accept':'application/json'}});
+      if(!res.ok)continue;
+      const data=await res.json();
+      for(const item of data){
+        if(seen.has(item.place_id))continue;seen.add(item.place_id);
+        const la=parseFloat(item.lat),lo=parseFloat(item.lon);
+        const d=distKm(A.lat,A.lng,la,lo);if(d>30)continue;
+        all.push({id:item.place_id,name:item.display_name.split(',')[0],addr:item.display_name.split(',').slice(1,3).join(',').trim(),lat:la,lng:lo,dist:d,phone:item.extratags?.phone||'',website:item.extratags?.website||'',hours:item.extratags?.opening_hours||'',wheelchair:item.extratags?.wheelchair||'',cfg,rawType:item.type||item.class||''});
+      }
+    }catch(e){}
+  }
+  hideLoader();
+  all.sort((a,b)=>a.dist-b.dist);
+  const deduped=[];for(const r of all){if(!deduped.some(x=>distKm(x.lat,x.lng,r.lat,r.lng)<0.05))deduped.push(r);}
+  const final=deduped.slice(0,25);A.places=final;
+  document.getElementById('mapPanelCount').textContent=`${final.length} found`;
+  document.getElementById('map-badge').textContent=final.length;
+  if(!final.length){document.getElementById('mapPlaceList').innerHTML=`<div class="no-results"><div class="ni">${cfg?.icon||'📍'}</div><div style="font-family:'Fraunces',serif;font-size:13px;color:var(--t2);margin-bottom:3px">Nothing found nearby</div><div style="font-size:11px">Try a different category</div></div>`;return;}
+  renderPlaces(final);addMapMarkers(final);
+  if(final.length){const bounds=L.latLngBounds([[A.lat,A.lng],...final.map(p=>[p.lat,p.lng])]);leafletMap.fitBounds(bounds,{padding:[30,30],maxZoom:15});}
+}
+function renderPlaces(places) {
+  document.getElementById('mapPlaceList').innerHTML=places.map((p,i)=>`
+  <div class="place-card${p.cfg?.baby?' baby':''}" id="pc-${i}" onclick="selectPlace(${i})">
+    <div class="pc-row"><div class="pc-icon">${p.cfg?.icon||'📍'}</div><div class="pc-name">${esc(p.name)}</div><div class="pc-dist">${fmtDist(p.dist)}</div></div>
+    ${p.addr?`<div class="pc-addr">📍 ${esc(p.addr)}</div>`:''}
+    <div class="pc-tags"><span class="pc-tag ${p.cfg?.baby?'baby':'pet'}">${esc(p.rawType)||'place'}</span>${p.wheelchair==='yes'?'<span class="pc-tag green">♿ Access</span>':''}${p.hours?`<span class="pc-tag" style="background:var(--card2);color:var(--t2)">🕐 ${esc(p.hours.substring(0,18))}</span>`:''}</div>
+    <div class="pc-actions">
+      <button class="pc-btn primary" style="background:${p.cfg?.color||'#555'}" onclick="event.stopPropagation();window.open('https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}','_blank')">🗺️ Google</button>
+      <button class="pc-btn route" id="route-${i}" onclick="event.stopPropagation();getRoute(${i})">🧭 Route</button>
+      ${p.phone?`<button class="pc-btn" onclick="event.stopPropagation();window.open('tel:${esc(p.phone)}')">📞</button>`:''}
+      ${p.website?`<button class="pc-btn" onclick="event.stopPropagation();window.open('${esc(p.website)}','_blank')">🌐</button>`:''}
+    </div>
+  </div>`).join('');
+}
+function selectPlace(i) {
+  const p=A.places[i];if(!p)return;
+  document.querySelectorAll('.place-card').forEach(c=>c.classList.remove('selected'));
+  const card=document.getElementById('pc-'+i);if(card){card.classList.add('selected');card.scrollIntoView({behavior:'smooth',block:'nearest'});}
+  leafletMap.setView([p.lat,p.lng],16);if(A.mapMarkers[i])A.mapMarkers[i].openPopup();
+}
+function addMapMarkers(places) {
+  clearMapMarkers();
+  places.forEach((p,i)=>{
+    const icon=L.divIcon({html:`<div style="width:26px;height:26px;border-radius:50%;background:${p.cfg?.color||'#555'};border:2.5px solid #fff;box-shadow:0 2px 9px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;font-size:13px">${p.cfg?.icon||'📍'}</div>`,iconSize:[26,26],iconAnchor:[13,13],className:''});
+    const m=L.marker([p.lat,p.lng],{icon}).addTo(leafletMap);
+    m.bindPopup(`<div style="font-family:'DM Sans',sans-serif;min-width:140px"><b style="font-size:12px">${esc(p.name)}</b>${p.addr?`<br><span style="font-size:11px;color:#888">${esc(p.addr)}</span>`:''}<br><div style="display:flex;gap:6px;margin-top:5px"><a onclick="getRoute(${i})" style="color:#5B8DD9;font-size:11px;font-weight:700;cursor:pointer">🧭 Route</a> <a href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}" target="_blank" style="color:#C07A48;font-size:11px;font-weight:700">🗺️ Google</a></div></div>`);
+    m.on('click',()=>selectPlace(i));A.mapMarkers.push(m);
+  });
+}
+function clearMapMarkers(){A.mapMarkers.forEach(m=>m.remove());A.mapMarkers=[];}
+async function getRoute(i) {
+  if(!A.lat){toast('Location needed.','warn','📍');return;}
+  const p=A.places[i];if(!p)return;
+  document.querySelectorAll('.pc-btn.route').forEach(b=>b.classList.remove('active'));
+  const btn=document.getElementById('route-'+i);if(btn)btn.classList.add('active');
+  if(A.routing){A.routing.remove();A.routing=null;}
+  toast('🧭 Getting route...','info','🧭',2000);
+  try{
+    const url=`https://router.project-osrm.org/route/v1/driving/${A.lng},${A.lat};${p.lng},${p.lat}?steps=true&geometries=geojson&overview=full`;
+    const res=await fetch(url);if(!res.ok)throw new Error();
+    const data=await res.json();if(!data.routes?.[0])throw new Error();
+    const route=data.routes[0];
+    const coords=route.geometry.coordinates.map(c=>[c[1],c[0]]);
+    const poly=L.polyline(coords,{color:'#5B8DD9',weight:5,opacity:.82}).addTo(leafletMap);
+    leafletMap.fitBounds(poly.getBounds(),{padding:[40,40]});
+    A.routing={remove:()=>leafletMap.removeLayer(poly)};
+    const dist=route.distance<1000?`${Math.round(route.distance)}m`:`${(route.distance/1000).toFixed(1)}km`;
+    const dur=route.duration<3600?`${Math.round(route.duration/60)} min`:`${Math.floor(route.duration/3600)}h ${Math.round((route.duration%3600)/60)}m`;
+    document.getElementById('dirTitle').textContent=`Route to ${esc(p.name)}`;
+    document.getElementById('dirSummary').innerHTML=`<div class="dir-stat">📍 ${dist}</div><div class="dir-stat">⏱ ${dur}</div><div class="dir-stat">🚗 Driving</div>`;
+    const steps=route.legs[0].steps.map(s=>{
+      const d=s.distance<1000?`${Math.round(s.distance)}m`:`${(s.distance/1000).toFixed(1)}km`;
+      const man=s.maneuver?.type||'';const mod=s.maneuver?.modifier||'';
+      const ic=man==='arrive'?'📍':man==='depart'?'🚗':man==='roundabout'?'🔄':mod.includes('left')?'←':'→';
+      return`<div class="dir-step"><div class="dir-step-icon">${ic}</div><div style="flex:1;line-height:1.4">${esc(s.name||'Continue')}</div><div style="font-size:10px;color:var(--t3);white-space:nowrap">${d}</div></div>`;
+    }).join('');
+    document.getElementById('dirSteps').innerHTML=steps;
+    document.getElementById('dirPanel').classList.add('show');
+    toast(`🧭 ${dist} · ${dur}`,'ok');
+  }catch(e){toast('Routing unavailable — opening Google Maps.','warn','🗺️',3000);window.open(`https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}`,'_blank');}
+}
+function closeDir(){
+  document.getElementById('dirPanel').classList.remove('show');
+  if(A.routing){A.routing.remove();A.routing=null;}
+  document.querySelectorAll('.pc-btn.route').forEach(b=>b.classList.remove('active'));
+}
+function showLoader(txt){document.getElementById('loaderText').textContent=txt;document.getElementById('mapLoader').classList.add('show');}
+function hideLoader(){document.getElementById('mapLoader').classList.remove('show');}
+function showMapErr(msg){const e=document.getElementById('mapErrBar');e.textContent=msg;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),4500);}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  EMERGENCY
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function openEmergency() {
+  const cats=[{cat:'hospital',icon:'🏥',name:'Nearest Hospital',sub:'Find emergency care'},{cat:'pharmacy',icon:'💊',name:'Nearest Pharmacy',sub:'Find medication'},{cat:'veterinary',icon:'🐾',name:'Nearest Vet',sub:'Emergency animal care'},{cat:'special_needs',icon:'🌟',name:'Special Needs Center',sub:'Support services'}];
+  document.getElementById('emCards').innerHTML=cats.map(c=>`<div class="em-card" onclick="goEmCat('${c.cat}')"><div class="em-card-icon">${c.icon}</div><div><div class="em-card-name">${c.name}</div><div class="em-card-sub">${c.sub}</div></div><div style="margin-left:auto;font-size:18px">→</div></div>`).join('');
+  document.getElementById('emOverlay').classList.add('show');
+}
+function goEmCat(cat) {
+  document.getElementById('emOverlay').classList.remove('show');
+  setView('map');
+  setTimeout(()=>{
+    document.querySelectorAll('.cat-pill').forEach(c=>c.classList.remove('on'));
+    const btn=document.querySelector(`.cat-pill[data-cat="${cat}"]`);if(btn)btn.classList.add('on');
+    runSearch(cat);
+  },300);
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  EXPORT
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function exportReport() {
+  const profiles = A.selected ? [gp(A.selected)] : A.profiles;
+  if(!profiles.length){toast('Add a profile first!','warn','⚠️');return;}
+  let html=`<html><head><title>NestLog Report</title><style>body{font-family:Georgia,serif;max-width:800px;margin:0 auto;padding:30px;color:#1A1410}h1{font-size:26px;border-bottom:2px solid #E0D6C8;padding-bottom:10px;margin-bottom:20px}h2{font-size:20px;margin:22px 0 10px;color:#5A4E42}h3{font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:#9A8878;margin:14px 0 6px}.box{background:#F8F4EE;border-radius:8px;padding:12px;margin-bottom:10px}.row{display:flex;gap:12px;margin-bottom:5px}.lbl{font-weight:700;min-width:130px;font-size:13px;color:#5A4E42}.val{font-size:13px}.log{padding:5px 0;border-bottom:1px solid #E0D6C8;font-size:12px;display:flex;gap:10px}.lt{font-weight:700;min-width:55px;color:#C07A48}.footer{margin-top:28px;font-size:11px;color:#9A8878;border-top:1px solid #E0D6C8;padding-top:10px}@media print{body{padding:15px}}</style></head><body>`;
+  html+=`<h1>🪺 NestLog Care Report</h1><p style="color:#9A8878;font-size:12px">Generated: ${new Date().toLocaleString()}</p>`;
+  profiles.filter(Boolean).forEach(p=>{
+    const m=tm(p.type);
+    html+=`<h2>${m.icon} ${esc(p.name)} (${m.label})</h2><div class="box">`;
+    [[m.breedLbl,p.breed],[' Age',p.age],['Weight',p.weight],[m.vetLbl,p.vet],[m.conLbl,p.contact],['Allergies',p.allergies]].filter(f=>f[1]).forEach(f=>html+=`<div class="row"><div class="lbl">${f[0]}</div><div class="val">${esc(f[1])}</div></div>`);
+    if(p.tags?.length)html+=`<div class="row"><div class="lbl">Tags</div><div class="val">${p.tags.map(t=>esc(t)).join(', ')}</div></div>`;
+    html+='</div>';
+    if(p.notes)html+=`<h3>📝 Care Notes</h3><div class="box" style="white-space:pre-wrap;font-size:13px">${esc(p.notes)}</div>`;
+    if(p.events?.length){html+=`<h3>📅 Schedule (${p.events.length} events)</h3>`;p.events.forEach(e=>{const ev2=ev(e.type);html+=`<div class="log"><div class="lt">${fmtTime(e.time)}</div><div>${ev2.icon} ${ev2.label}${e.note?' — '+esc(e.note):''}</div></div>`;});}
+    if(p.diaperLog?.length){html+=`<h3>🧷 Recent Diaper Changes</h3>`;p.diaperLog.slice(0,10).forEach(d=>html+=`<div class="log"><div class="lt">${fmtTime(d.time)}</div><div>${d.type} ${d.note?'— '+esc(d.note):''}</div></div>`);}
+    if(p.feedLog?.length){html+=`<h3>🍽️ Recent Feedings</h3>`;p.feedLog.slice(0,10).forEach(f=>html+=`<div class="log"><div class="lt">${fmtTime(f.time)}</div><div>${esc(f.amt||'?')} ${esc(f.type)}${f.note?' — '+esc(f.note):''}</div></div>`);}
+    if(p.weightLog?.length){html+=`<h3>⚖️ Weight History</h3>`;p.weightLog.slice(0,8).forEach(w=>html+=`<div class="log"><div class="lt">${esc(w.date)}</div><div>${esc(w.val)} ${esc(w.unit)}</div></div>`);}
+    if(p.vitalLog?.length){html+=`<h3>🩺 Vitals</h3>`;p.vitalLog.slice(0,8).forEach(v=>html+=`<div class="log"><div class="lt">${fmtTime(v.time)}</div><div>${esc(v.summary)}</div></div>`);}
+    if(p.vaccines?.length){html+=`<h3>💉 Vaccines</h3>`;p.vaccines.forEach(v=>html+=`<div class="log"><div class="lt">${esc(v.date)}</div><div>${esc(v.name)}${v.next?' | Next: '+esc(v.next):''}</div></div>`);}
+    if(p.shifts?.length){html+=`<h3>👥 Shift Handoffs</h3>`;p.shifts.slice(0,5).forEach(s=>html+=`<div class="log"><div class="lt">${esc(s.time.split(',')[0])}</div><div><b>${esc(s.who)}</b> — ${esc(s.note)}</div></div>`);}
+  });
+  html+=`<div class="footer">NestLog Complete Care Dashboard · ${new Date().toLocaleDateString()}</div></body></html>`;
+  const w=window.open('','_blank');w.document.write(html);w.document.close();setTimeout(()=>w.print(),500);
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  RENDER
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+function render() { renderSidebar(); renderTopbar(); renderMainView(); updateNotifUI(); }
+
+function renderSidebar() {
+  const all=A.profiles, fps=filteredProfiles();
+  document.getElementById('cnt-all').textContent=all.length;
+  document.getElementById('cnt-child').textContent=all.filter(p=>['baby','sped'].includes(p.type)).length;
+  document.getElementById('cnt-adult').textContent=all.filter(p=>['elder','adult_care'].includes(p.type)).length;
+  document.getElementById('cnt-pet').textContent=all.filter(p=>tm(p.type).pet).length;
+  const list=document.getElementById('profileList');
+  if(!fps.length){list.innerHTML=`<div style="text-align:center;padding:18px 6px;color:var(--sbmuted);font-size:12px">No profiles yet.</div>`;return;}
+  list.innerHTML=fps.map(p=>{
+    const m=tm(p.type),pg=progress(p);
+    return `<div class="profile-item${A.selected===p.id?' active':''}" style="--ac:${m.ac}" onclick="selectProfile('${p.id}')">
+      <div class="pi-av" style="background:${m.acBg}">${m.icon}</div>
+      <div style="flex:1;min-width:0">
+        <div class="pi-name">${esc(p.name)}</div>
+        <div class="pi-sub">${esc(p.breed||m.label)} · ${pg.d}/${pg.t}</div>
+        <div class="pb-wrap"><div class="pb-fill" style="width:${pg.pct}%;background:${m.ac}"></div></div>
+      </div>
+      <button class="pi-del" onclick="event.stopPropagation();deleteProfile('${p.id}')">×</button>
+    </div>`;
+  }).join('');
+}
+
+function renderTopbar() {
+  const ds=new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+  if(A.view==='map'){document.getElementById('topbarTitle').textContent='🗺️ Nearby Places';document.getElementById('topbarMeta').textContent='Real-time location search';return;}
+  if(A.view==='calendar'){document.getElementById('topbarTitle').textContent='📅 Calendar';document.getElementById('topbarMeta').textContent=ds;return;}
+  if(!A.selected||!gp(A.selected)){document.getElementById('topbarTitle').textContent='NestLog';document.getElementById('topbarMeta').textContent=ds;return;}
+  const p=gp(A.selected),m=tm(p.type);
+  document.getElementById('topbarTitle').innerHTML=`${m.icon} ${esc(p.name)}`;
+  document.getElementById('topbarMeta').textContent=`${p.breed||m.label}${p.age?' · '+p.age:''} · ${ds}`;
+}
+
+function renderMainView() {
+  ['empty','calendar','map','detail'].forEach(v=>{
+    const el=document.getElementById('view-'+v);
+    if(el) el.style.display=A.view===v?'flex':'none';
+  });
+  if(A.view==='calendar'){renderCalendar();return;}
+  if(A.view==='map')return;
+  if(A.view==='empty')return;
+  if(A.view==='detail'&&A.selected&&gp(A.selected)) renderDetail();
+}
+
+function renderDetail() {
+  const p=gp(A.selected);if(!p)return;
+  const m=tm(p.type),pg=progress(p);
+  const r=19,circ=2*Math.PI*r,dash=(circ*pg.pct/100).toFixed(1);
+  const tabs=m.care
+    ?[['caretrack',`${m.icon} Care`],['mood','😊 Mood'],['vitals','🩺 Vitals'],['milestones','🎯 Milestones'],['incidents','⚡ Incidents'],['schedule','📅 Schedule'],['timing','⏰ Timing'],['howmuch','📏 How Much'],['shifts','👥 Handoffs'],['records','💉 Records'],['reminders','🔔 Reminders'],['profile','📋 Profile'],['notes','📝 Notes']]
+    :[['schedule','📅 Schedule'],['timing','⏰ Timing'],['howmuch','📏 How Much'],['records','✂️ Grooming'],['reminders','🔔 Reminders'],['profile','📋 Profile'],['notes','📝 Notes']];
+
+  document.getElementById('detailHead').innerHTML=`
+<div class="dh-row" style="--ac:${m.ac}">
+  <div class="dh-av" style="background:${m.acBg}">${m.icon}</div>
+  <div><div class="dh-name serif">${esc(p.name)}</div><div class="dh-meta">${esc(p.breed||m.label)}${p.age?' · '+esc(p.age):''}${p.weight?' · '+esc(p.weight):''}</div></div>
+  <div class="ring-wrap">
+    <svg width="46" height="46" style="transform:rotate(-90deg)">
+      <circle cx="23" cy="23" r="${r}" fill="none" stroke="var(--border)" stroke-width="4"/>
+      <circle cx="23" cy="23" r="${r}" fill="none" stroke="${m.ac}" stroke-width="4" stroke-dasharray="${dash} ${circ.toFixed(1)}" stroke-linecap="round" style="transition:stroke-dasharray .4s"/>
+    </svg>
+    <div class="ring-label">${pg.pct}%</div>
+  </div>
+</div>
+<div class="tab-bar" style="--ac:${m.ac}">
+  ${tabs.map(([k,lb])=>`<button class="tab-btn${A.tab===k?' active':''}" onclick="setTab('${k}')">${lb}</button>`).join('')}
+</div>`;
+
+  const body=document.getElementById('detailBody');
+  body.style.setProperty('--ac',m.ac);
+  body.style.setProperty('--ac-bg',m.acBg);
+
+  const tabMap={
+    caretrack:()=>renderCaretab(p,m),
+    mood:()=>renderMoodTab(p,m),
+    vitals:()=>renderVitalsTab(p,m),
+    milestones:()=>renderMilestonesTab(p,m),
+    incidents:()=>renderIncidentsTab(p,m),
+    schedule:()=>renderScheduleTab(p,m),
+    timing:()=>renderTimingTab(p,m),
+    howmuch:()=>renderHowMuchTab(p,m),
+    shifts:()=>renderShiftsTab(p,m),
+    records:()=>renderRecordsTab(p,m),
+    reminders:()=>renderRemindersTab(p,m),
+    profile:()=>renderProfileTab(p,m),
+    notes:()=>renderNotesTab(p,m),
+  };
+  body.innerHTML = (tabMap[A.tab]||tabMap.schedule)();
+}
+
+// ── HELPER: log list HTML ──
+function logListHTML(entries,pid,field,contentFn,max=8) {
+  if(!entries?.length) return '<div style="color:var(--t3);font-size:11px;padding:3px 0">No entries yet</div>';
+  return entries.slice(0,max).map(e=>`<div class="log-row"><div class="log-time">${fmtTime(e.time)}</div><div class="log-text">${contentFn(e)}</div><button class="log-del" onclick="deleteLogEntry('${pid}','${field}','${e.id}')">×</button></div>`).join('');
+}
+
+// ── CARE TRACK TAB ──
+function renderCaretab(p,m) {
+  const isBaby=p.type==='baby';
+  const feedOpts=isBaby
+    ?'<option value="bottle">🍼 Bottle</option><option value="breast">🤱 Breast</option><option value="solids">🥣 Solids</option><option value="snack">🍌 Snack</option>'
+    :'<option value="regular">🍽️ Regular</option><option value="pureed">🥣 Pureed</option><option value="snack">🍎 Snack</option><option value="supplement">💊 Supplement</option><option value="liquid">💧 Liquid</option>';
+  return `<div class="card-grid">
+<div class="card"><div style="display:flex;align-items:center;gap:7px;margin-bottom:9px"><span style="font-size:19px">🧷</span><div><div class="card-title">Diaper / Incontinence</div><div class="card-sub">Today: ${p.diaperLog?.length||0} · ${esc(p.diaperInterval)||'Interval not set'}</div></div></div>
+  <div style="display:flex;gap:5px;margin-bottom:6px;flex-wrap:wrap">
+    <select class="f-sel" id="dp-type" style="flex:1;min-width:85px;font-size:12px"><option value="wet">💧 Wet</option><option value="dirty">💩 Dirty</option><option value="both">Both</option><option value="dry">✅ Dry</option></select>
+    <input class="f-inp" id="dp-note" placeholder="Note..." style="flex:2;min-width:80px;font-size:12px">
+  </div>
+  <button class="log-btn" style="background:${m.ac}" onclick="logDiaper('${p.id}')">🧷 Log Change Now</button>
+  <div class="section-label" style="margin-top:9px">Recent</div>
+  <div class="log-list">${logListHTML(p.diaperLog,p.id,'diaperLog',d=>`${d.type==='wet'?'💧 Wet':d.type==='dirty'?'💩 Dirty':d.type==='both'?'💩💧 Both':'✅ Dry'}${d.note?' — '+esc(d.note):''}`)}</div>
+</div>
+<div class="card"><div style="display:flex;align-items:center;gap:7px;margin-bottom:9px"><span style="font-size:19px">🍽️</span><div><div class="card-title">Feeding</div><div class="card-sub">Last: ${p.feedLog?.[0]?fmtTime(p.feedLog[0].time)+' · '+(p.feedLog[0].amt||'?'):'Not yet'}</div></div></div>
+  <div style="display:flex;gap:5px;margin-bottom:6px;flex-wrap:wrap">
+    <input class="f-inp" id="fd-amt" placeholder="Amount..." style="flex:1;min-width:70px;font-size:12px">
+    <select class="f-sel" id="fd-type" style="flex:1;min-width:90px;font-size:12px">${feedOpts}</select>
+    <input class="f-inp" id="fd-note" placeholder="Note..." style="flex:2;min-width:70px;font-size:12px">
+  </div>
+  <button class="log-btn" style="background:${m.ac}" onclick="logFeed('${p.id}')">🍽️ Log Feeding Now</button>
+  <div class="section-label" style="margin-top:9px">Recent</div>
+  <div class="log-list">${logListHTML(p.feedLog,p.id,'feedLog',f=>`🍽️ ${esc(f.amt)||'—'} ${esc(f.type)}${f.note?' — '+esc(f.note):''}`)}</div>
+</div>
+<div class="card"><div style="display:flex;align-items:center;gap:7px;margin-bottom:9px"><span style="font-size:19px">🌙</span><div><div class="card-title">Sleep Tracker</div><div class="card-sub">Last: ${p.sleepLog?.[0]?fmtTime(p.sleepLog[0].time)+' · '+(p.sleepLog[0].type==='sleep'?'Asleep':'Awake'):'Not yet'}</div></div></div>
+  <div style="display:flex;gap:6px;margin-bottom:8px">
+    <button class="log-btn" style="background:${m.ac};flex:1" onclick="logSleep('${p.id}',false)">🌙 Asleep</button>
+    <button class="log-btn-out" onclick="logSleep('${p.id}',true)">☀️ Awake</button>
+  </div>
+  <div class="log-list">${logListHTML(p.sleepLog,p.id,'sleepLog',s=>s.type==='sleep'?'🌙 Asleep':'☀️ Awake')}</div>
+</div>
+<div class="card"><div style="display:flex;align-items:center;gap:7px;margin-bottom:9px"><span style="font-size:19px">⚖️</span><div><div class="card-title">Weight Log</div><div class="card-sub">${p.weightLog?.[0]?`Last: ${p.weightLog[0].val} ${p.weightLog[0].unit}`:'Not recorded'}</div></div></div>
+  <div style="display:flex;gap:5px;margin-bottom:7px;align-items:flex-end">
+    <div class="f-group" style="flex:2"><label>Weight</label><input class="f-inp" id="wt-val" placeholder="e.g.15.4" type="number" step="0.1" min="0"></div>
+    <div class="f-group" style="flex:1"><label>Unit</label><select class="f-sel" id="wt-unit"><option>lbs</option><option>kg</option><option>oz</option></select></div>
+    <button class="log-btn" style="background:${m.ac};width:auto;padding:7px 11px" onclick="logWeight('${p.id}')">Log</button>
+  </div>
+  <div class="log-list">${(p.weightLog||[]).slice(0,6).map(w=>`<div class="log-row"><div class="log-time" style="min-width:62px;font-size:10px">${esc(w.date)}</div><div class="log-text">⚖️ ${esc(w.val)} ${esc(w.unit)}</div><button class="log-del" onclick="deleteLogEntry('${p.id}','weightLog','${w.id}')">×</button></div>`).join('')||'<div style="color:var(--t3);font-size:11px;padding:3px 0">No entries</div>'}</div>
+</div>
+<div class="card"><div style="display:flex;align-items:center;gap:7px;margin-bottom:9px"><span style="font-size:19px">💩</span><div><div class="card-title">Bowel Log</div><div class="card-sub">Separate from diaper tracking</div></div></div>
+  <div style="display:flex;gap:5px;margin-bottom:6px;flex-wrap:wrap">
+    <select class="f-sel" id="bw-type" style="flex:1;min-width:90px;font-size:12px"><option value="normal">✅ Normal</option><option value="loose">🌊 Loose</option><option value="constipated">🔴 Constipated</option><option value="diarrhea">⚠️ Diarrhea</option><option value="blood">🩸 Blood present</option></select>
+    <input class="f-inp" id="bw-note" placeholder="Note..." style="flex:2;min-width:80px;font-size:12px">
+  </div>
+  <button class="log-btn" style="background:${m.ac}" onclick="logBowel('${p.id}')">💩 Log Now</button>
+  <div class="log-list" style="margin-top:7px">${logListHTML(p.bowelLog,p.id,'bowelLog',b=>`${esc(b.type)}${b.note?' — '+esc(b.note):''}`,5)}</div>
+</div>
+</div>
+<div class="card" style="margin-top:2px"><div class="hm-label">🧷 Change Interval Schedule</div><input class="hm-inp" value="${esc(p.diaperInterval||'')}" placeholder="${p.type==='elder'?'e.g. Every 4 hours, after meals':'e.g. Every 2-3 hours, after each feeding'}..." oninput="updateField('${p.id}','diaperInterval',this.value)"></div>`;
+}
+
+// ── MOOD TAB ──
+function renderMoodTab(p,m) {
+  return `<div class="card" style="margin-bottom:10px">
+<div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--t3);margin-bottom:8px">😊 Log Mood</div>
+<div class="mood-row">${MOODS.map(mo=>`<button class="mood-btn" onclick="logMood('${p.id}','${mo}')">${mo}</button>`).join('')}</div>
+<div class="section-label">Pain Level</div>
+<div class="pain-row">${[1,2,3,4,5,6,7,8,9,10].map(v=>`<button class="pain-btn" onclick="setPain('${p.id}',${v})">${v}</button>`).join('')}</div>
+<div style="font-size:11px;color:var(--t3);margin-top:5px">Selected: <b id="pain-display">0</b>/10</div>
+</div>
+<div class="card">
+<div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--t3);margin-bottom:8px">📋 Mood History</div>
+<div class="log-list" style="max-height:220px">${logListHTML(p.moodLog,p.id,'moodLog',mo=>`${mo.mood} · Pain: ${mo.pain||0}/10`,15)}</div>
+</div>`;
+}
+
+// ── VITALS TAB ──
+function renderVitalsTab(p,m) {
+  return `<div class="card" style="margin-bottom:10px">
+<div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--t3);margin-bottom:9px">🩺 Log Vitals</div>
+<div class="f-row">
+  <div class="f-group" style="flex:1;min-width:95px"><label>Blood Pressure</label><input class="f-inp" id="vt-bp" placeholder="e.g. 120/80"></div>
+  <div class="f-group" style="flex:1;min-width:80px"><label>Temp (°F)</label><input class="f-inp" id="vt-temp" placeholder="98.6" type="number" step="0.1"></div>
+  <div class="f-group" style="flex:1;min-width:80px"><label>O2 Sat (%)</label><input class="f-inp" id="vt-o2" placeholder="98" type="number"></div>
+  <div class="f-group" style="flex:1;min-width:80px"><label>Heart Rate</label><input class="f-inp" id="vt-hr" placeholder="72 bpm" type="number"></div>
+  <button class="btn btn-dark btn-sm" onclick="logVitals('${p.id}')" style="align-self:flex-end">Log</button>
+</div>
+</div>
+<div class="card">
+<div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--t3);margin-bottom:8px">📋 Vitals History</div>
+<div class="log-list" style="max-height:260px">${logListHTML(p.vitalLog,p.id,'vitalLog',v=>`🩺 ${esc(v.summary)}`,20)}</div>
+</div>`;
+}
+
+// ── MILESTONES TAB ──
+function renderMilestonesTab(p,m) {
+  if(!p.milestones?.length) return `<div class="empty-tab"><div class="ei">🎯</div><div class="et">No milestones</div><div style="font-size:12px">Milestones are added for Baby profiles</div></div>`;
+  const done=p.milestones.filter(ms=>ms.done).length;
+  return `<div class="banner" style="background:${m.acBg}">🎯 <b>${done}/${p.milestones.length}</b> milestones achieved</div>
+${p.milestones.map((ms,i)=>`<div class="milestone-item">
+  <div class="ms-check${ms.done?' done':''}" onclick="toggleMilestone('${p.id}',${i})">${ms.done?'✓':''}</div>
+  <div class="ms-label">${esc(ms.label)}</div>
+  <div class="ms-date">${ms.done?esc(ms.date):'—'}</div>
+</div>`).join('')}`;
+}
+
+// ── INCIDENTS TAB ──
+function renderIncidentsTab(p,m) {
+  const isSped=p.type==='sped';
+  return `<div class="card-grid">
+${isSped?`<div class="card"><div style="display:flex;align-items:center;gap:7px;margin-bottom:9px"><span style="font-size:19px">⚡</span><div><div class="card-title">Seizure Log</div><div class="card-sub">${p.seizureLog?.length||0} recorded</div></div></div>
+<div class="f-row">
+  <div class="f-group" style="flex:1;min-width:100px"><label>Type</label><select class="f-sel" id="sz-type"><option value="tonic-clonic">Tonic-Clonic</option><option value="absence">Absence</option><option value="focal">Focal</option><option value="myoclonic">Myoclonic</option><option value="atonic">Atonic</option><option value="unknown">Unknown</option></select></div>
+  <div class="f-group" style="width:80px;flex-shrink:0"><label>Duration(s)</label><input class="f-inp" id="sz-dur" type="number" min="0" placeholder="45"></div>
+  <div class="f-group" style="flex:1;min-width:90px"><label>Trigger</label><input class="f-inp" id="sz-trigger" placeholder="e.g. flashing lights"></div>
+  <button class="btn btn-dark btn-sm" onclick="logSeizure('${p.id}')" style="align-self:flex-end">Log</button>
+</div>
+<div class="log-list" style="max-height:180px;margin-top:7px">${logListHTML(p.seizureLog,p.id,'seizureLog',s=>`⚡ ${s.type} · ${s.duration}s${s.trigger?' · '+esc(s.trigger):''}`,10)}</div>
+</div>`:''}
+<div class="card"><div style="display:flex;align-items:center;gap:7px;margin-bottom:9px"><span style="font-size:19px">📋</span><div><div class="card-title">Incident / Fall Log</div><div class="card-sub">${p.incidentLog?.length||0} recorded</div></div></div>
+<div class="f-row">
+  <div class="f-group" style="flex:1;min-width:100px"><label>Type</label><select class="f-sel" id="inc-type"><option value="fall">🤕 Fall</option><option value="injury">🩹 Injury</option><option value="behavioral">😤 Behavioral</option><option value="elopement">🚪 Elopement</option><option value="medical">🏥 Medical</option><option value="other">📋 Other</option></select></div>
+  <div class="f-group" style="flex:2;min-width:120px"><label>Details</label><input class="f-inp" id="inc-note" placeholder="What happened..."></div>
+  <button class="btn btn-dark btn-sm" onclick="logIncident('${p.id}')" style="align-self:flex-end">Log</button>
+</div>
+<div class="log-list" style="max-height:200px;margin-top:7px">${logListHTML(p.incidentLog,p.id,'incidentLog',inc=>`${inc.type==='fall'?'🤕':inc.type==='injury'?'🩹':inc.type==='behavioral'?'😤':inc.type==='elopement'?'🚪':'📋'} ${esc(inc.type)}${inc.note?' — '+esc(inc.note):''}`,10)}</div>
+</div>
+<div class="card"><div style="display:flex;align-items:center;gap:7px;margin-bottom:9px"><span style="font-size:19px">🩹</span><div><div class="card-title">Skin / Wound Care</div><div class="card-sub">${p.woundLog?.length||0} entries</div></div></div>
+<div class="f-row">
+  <div class="f-group" style="flex:1;min-width:110px"><label>Location</label><input class="f-inp" id="wnd-loc" placeholder="e.g. left heel, sacrum..."></div>
+  <div class="f-group" style="flex:1;min-width:100px"><label>Status / Treatment</label><input class="f-inp" id="wnd-note" placeholder="Stage, treatment applied..."></div>
+  <button class="btn btn-dark btn-sm" onclick="(()=>{const loc=document.getElementById('wnd-loc')?.value.trim(),note=document.getElementById('wnd-note')?.value.trim();if(!loc){toast('Enter location','warn','⚠️');return;}logEntry('${p.id}','woundLog',{location:loc,note:note||''});document.getElementById('wnd-loc').value='';document.getElementById('wnd-note').value='';toast('🩹 Wound logged!','ok');})()" style="align-self:flex-end">Log</button>
+</div>
+<div class="log-list" style="margin-top:7px">${logListHTML(p.woundLog,p.id,'woundLog',w=>`🩹 ${esc(w.location)}${w.note?' — '+esc(w.note):''}`)}</div>
+</div>
+</div>`;
+}
+
+// ── SCHEDULE TAB ──
+function renderScheduleTab(p,m) {
+  const opts=m.evs.map(k=>{const e=ev(k);return`<option value="${k}">${e.icon} ${e.label}</option>`;}).join('');
+  const rows=p.events.length?p.events.map(item=>{
+    const e=ev(item.type);const done=!!p.checked[item.id];
+    return `<div class="ev-row${done?' done':''}">
+      <div class="ev-time">${fmtTime(item.time)}</div>
+      <div class="ev-icon" style="background:${e.bg}">${e.icon}</div>
+      <div class="ev-info"><div class="ev-name">${e.label}</div><div class="ev-note">${esc(item.note)||'—'}</div></div>
+      <button class="ev-bell${item.reminder?' on':''}" onclick="toggleReminder('${p.id}','${item.id}')">${item.reminder?'🔔':'🔕'}</button>
+      <button class="ev-check${done?' done':''}" onclick="toggleCheck('${p.id}','${item.id}')" style="${done?`background:${m.ac};border-color:${m.ac}`:''}">✓</button>
+      <button class="ev-del" onclick="deleteEvent('${p.id}','${item.id}')">×</button>
+    </div>`;
+  }).join(''):`<div class="empty-tab"><div class="ei">📅</div><div class="et">No events yet</div><div style="font-size:12px">Add ${esc(p.name)}'s first event below</div></div>`;
+  return `<div class="ev-list">${rows}</div>
+<div class="add-panel">
+  <div class="add-panel-title">➕ Add Event</div>
+  <div class="f-row">
+    <div class="f-group" style="width:115px;flex-shrink:0"><label>Time *</label><input type="time" class="f-inp" id="ev-time"></div>
+    <div class="f-group" style="flex:1;min-width:100px"><label>Type *</label><select class="f-sel" id="ev-type">${opts}</select></div>
+    <div class="f-group" style="flex:2;min-width:110px"><label>Note</label><input class="f-inp" id="ev-note" placeholder="e.g. 1 cup kibble..."></div>
+    <button class="btn btn-dark btn-sm" onclick="addEvent('${p.id}')" style="align-self:flex-end">Add</button>
+  </div>
+  <div class="toggle-row">
+    <label class="tgl"><input type="checkbox" id="ev-reminder"><span class="tgl-track"></span></label>
+    <span style="font-size:11px;color:var(--t2);font-weight:600">🔔 Set browser reminder at this time</span>
+  </div>
+</div>`;
+}
+
+// ── TIMING TAB ──
+function renderTimingTab(p,m) {
+  const isHuman=m.care;
+  const fields=isHuman?[
+    {f:'feedTimes',icon:'🍽️',lb:'Meal Times',ph:'e.g. 8:00 AM, 12:00 PM'},
+    {f:'sleepTimes',icon:'🌙',lb:'Bedtime',ph:'e.g. 8:30 PM'},
+    {f:'napTimes',icon:'😴',lb:'Nap Times',ph:'e.g. 10:00 AM, 2:00 PM'},
+    {f:'bathTimes',icon:'🛁',lb:'Bath/Hygiene',ph:'e.g. 7:00 PM'},
+    {f:'walkTimes',icon:'🌤️',lb:'Outdoor/Activity',ph:'e.g. 10:00 AM'},
+  ]:[
+    {f:'feedTimes',icon:'🍖',lb:'Feeding Times',ph:'e.g. 7:00 AM, 5:00 PM'},
+    {f:'walkTimes',icon:'🦮',lb:'Walk Times',ph:'e.g. 8:00 AM, 5:30 PM'},
+    {f:'sleepTimes',icon:'🌙',lb:'Sleep Times',ph:'e.g. 9:00 PM'},
+    {f:'napTimes',icon:'💤',lb:'Nap Times',ph:'e.g. 1:00 PM'},
+    {f:'bathTimes',icon:'✂️',lb:'Bath/Groom Times',ph:'e.g. Sundays 3:00 PM'},
+  ];
+  return `<div class="banner" style="background:${m.acBg}">⏰ Set daily recurring times for <b>${esc(p.name)}</b>. Add them to the Schedule tab for reminders.</div>
+<div class="chip-grid">${fields.map(({f,icon,lb,ph})=>{
+  const chips=(p[f]||[]).map((v,i)=>`<span class="chip" style="background:${m.acBg};color:${m.ac}">${esc(v)}<button class="chip-x" onclick="removeChip('${p.id}','${f}',${i})">×</button></span>`).join('');
+  return `<div class="chip-card"><div class="chip-label">${icon} ${lb}</div><div class="chips">${chips||'<span style="font-size:11px;color:var(--t3)">None set</span>'}</div><div class="chip-add"><input class="chip-inp" id="chip-${f}" placeholder="${ph}" onkeydown="if(event.key==='Enter')addChip('${p.id}','${f}')"><button class="chip-add-btn" style="background:${m.ac}" onclick="addChip('${p.id}','${f}')">+</button></div></div>`;}).join('')}</div>`;
+}
+
+// ── HOW MUCH TAB ──
+function renderHowMuchTab(p,m) {
+  const t=p.type,isHuman=m.care;
+  return `<div class="banner" style="background:${m.acBg}">📏 How much does <b>${esc(p.name)}</b> need? Reference guide for all caregivers.</div>
+<div class="hm-grid">
+  <div class="hm-card"><div class="hm-label">🍽️ ${isHuman?'Food Per Meal':'Food Per Meal'}</div><input class="hm-inp" value="${esc(p.feedAmt)}" placeholder="${t==='baby'?'e.g. 4oz, 120ml':t==='elder'?'e.g. 1/2 cup, soft foods':'e.g. 1 cup dry food'}" oninput="updateField('${p.id}','feedAmt',this.value)"></div>
+  <div class="hm-card"><div class="hm-label">💧 Fluids Per Day</div><input class="hm-inp" value="${esc(p.waterAmt)}" placeholder="${isHuman?'e.g. 6-8 glasses':'e.g. 2 cups, free access'}" oninput="updateField('${p.id}','waterAmt',this.value)"></div>
+  <div class="hm-card"><div class="hm-label">🌙 Total Sleep Per Day</div><input class="hm-inp" value="${esc(p.sleepDur)}" placeholder="${isHuman?'e.g. 8-10 hrs':'e.g. 12-14 hours'}" oninput="updateField('${p.id}','sleepDur',this.value)"></div>
+  <div class="hm-card"><div class="hm-label">😴 Nap Duration</div><input class="hm-inp" value="${esc(p.napDur)}" placeholder="e.g. 30-90 min each" oninput="updateField('${p.id}','napDur',this.value)"></div>
+  <div class="hm-card"><div class="hm-label">🎾 Activity Time</div><input class="hm-inp" value="${esc(p.actNote)}" placeholder="${isHuman?'e.g. 30 min PT, 1 hr play':'e.g. 30 min walk'}" oninput="updateField('${p.id}','actNote',this.value)"></div>
+  <div class="hm-card"><div class="hm-label">🧷 Change Interval</div><input class="hm-inp" value="${esc(p.diaperInterval||'')}" placeholder="e.g. Every 3-4 hours" oninput="updateField('${p.id}','diaperInterval',this.value)"></div>
+  <div class="hm-card span2"><div class="hm-label">💊 Medication Dosage & Instructions</div><textarea class="hm-ta" placeholder="e.g. 5mg Melatonin at 7PM, 10mg Lisinopril with breakfast, 0.5ml Amoxicillin twice daily..." oninput="updateField('${p.id}','medNote',this.value)">${esc(p.medNote)}</textarea></div>
+  <div class="hm-card span2"><div class="hm-label">📝 Diet / Special Notes</div><textarea class="hm-ta" placeholder="${t==='sped'?'e.g. No red dye, sensory food aversions, eats independently...':t==='elder'?'e.g. Soft foods only, thickened liquids, no added salt...':'e.g. No table scraps, soak kibble for seniors...'}" oninput="updateField('${p.id}','portNote',this.value)">${esc(p.portNote)}</textarea></div>
+</div>`;
+}
+
+// ── SHIFTS TAB ──
+function renderShiftsTab(p,m) {
+  return `<div class="card" style="margin-bottom:10px">
+<div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--t3);margin-bottom:9px">👥 Log Shift Handoff</div>
+<div class="f-row">
+  <div class="f-group" style="flex:1;min-width:130px"><label>Caregiver Name *</label><input class="f-inp" id="sh-who" placeholder="e.g. Maria, Nurse John..."></div>
+  <div class="f-group" style="flex:2;min-width:180px"><label>Shift Summary / Notes</label><input class="f-inp" id="sh-note" placeholder="Meds given, mood, concerns, changes since last shift..."></div>
+  <button class="btn btn-dark btn-sm" onclick="logShift('${p.id}')" style="align-self:flex-end">Log Handoff</button>
+</div>
+</div>
+<div class="card">
+<div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--t3);margin-bottom:8px">📋 Handoff History</div>
+${(p.shifts||[]).slice(0,10).map(s=>`<div class="shift-item"><div class="shift-who">👤 ${esc(s.who)}<span class="shift-time">${esc(s.time)}</span></div><div class="shift-note">${esc(s.note)||'No notes.'}</div></div>`).join('')||'<div style="color:var(--t3);font-size:12px;padding:6px 0">No handoffs yet. Use this to communicate between caregivers.</div>'}
+</div>`;
+}
+
+// ── RECORDS TAB ──
+function renderRecordsTab(p,m) {
+  const isPet=m.pet;
+  return `<div class="card-grid">
+<div class="card"><div style="display:flex;align-items:center;gap:7px;margin-bottom:9px"><span style="font-size:19px">💉</span><div><div class="card-title">${isPet?'Vaccines / Flea Treatment':'Vaccines / Medications'}</div><div class="card-sub">${p.vaccines?.length||0} records</div></div></div>
+<div class="f-row">
+  <div class="f-group" style="flex:2;min-width:120px"><label>Name *</label><input class="f-inp" id="vac-name" placeholder="e.g. Rabies, Flu shot..."></div>
+  <div class="f-group" style="flex:1;min-width:90px"><label>Date Given</label><input type="date" class="f-inp" id="vac-date"></div>
+  <div class="f-group" style="flex:1;min-width:100px"><label>Next Due</label><input class="f-inp" id="vac-next" placeholder="e.g. Apr 2026"></div>
+  <button class="btn btn-dark btn-sm" onclick="logVaccine('${p.id}')" style="align-self:flex-end">Add</button>
+</div>
+<div class="section-label">Records</div>
+${(p.vaccines||[]).map(v=>`<div class="record-row"><span class="rec-icon">💉</span><div class="rec-info"><div class="rec-name">${esc(v.name)}</div><div class="rec-sub">Given: ${esc(v.date)}${v.next?' · Next: '+esc(v.next):''}</div></div><button class="rec-del" onclick="deleteLogEntry('${p.id}','vaccines','${v.id}')">×</button></div>`).join('')||'<div style="color:var(--t3);font-size:11px;padding:3px 0">No records yet</div>'}
+</div>
+${isPet?`<div class="card"><div style="display:flex;align-items:center;gap:7px;margin-bottom:9px"><span style="font-size:19px">✂️</span><div><div class="card-title">Grooming History</div><div class="card-sub">${p.groomLog?.length||0} sessions</div></div></div>
+<div class="f-row">
+  <div class="f-group" style="flex:1;min-width:100px"><label>Type</label><select class="f-sel" id="gr-type"><option value="brushing">🪮 Brushing</option><option value="bath">🛁 Bath</option><option value="haircut">✂️ Trim/Haircut</option><option value="nail">💅 Nail Trim</option><option value="ear">👂 Ear Clean</option><option value="teeth">🦷 Teeth</option><option value="full">✨ Full Groom</option></select></div>
+  <div class="f-group" style="flex:2;min-width:120px"><label>Note</label><input class="f-inp" id="gr-note" placeholder="Next due, product used..."></div>
+  <button class="btn btn-dark btn-sm" onclick="logGroom('${p.id}')" style="align-self:flex-end">Log</button>
+</div>
+<div class="section-label">History</div>
+${(p.groomLog||[]).slice(0,10).map(g=>`<div class="record-row"><span class="rec-icon">✂️</span><div class="rec-info"><div class="rec-name">${esc(g.type)}</div><div class="rec-sub">${esc(g.date)}${g.note?' · '+esc(g.note):''}</div></div><button class="rec-del" onclick="deleteLogEntry('${p.id}','groomLog','${g.id}')">×</button></div>`).join('')||'<div style="color:var(--t3);font-size:11px;padding:3px 0">No sessions yet</div>'}
+</div>`:''}
+</div>`;
+}
+
+// ── REMINDERS TAB ──
+function renderRemindersTab(p,m) {
+  const withR=p.events.filter(e=>e.reminder);
+  const ok=A.notif&&Notification.permission==='granted';
+  const banner=`<div class="banner" style="background:${ok?'#D1FAE5':'#FFF8E0'};color:${ok?'#065F46':'#856404'}">${ok?'🔔 <b>Notifications active.</b>':'⚠️ <a href="#" onclick="enableNotifs();return false" style="color:inherit;font-weight:700">Enable notifications</a> to get popups when reminders fire.'}</div>`;
+  if(!withR.length) return banner+`<div class="empty-tab"><div class="ei">🔕</div><div class="et">No reminders set</div><div style="font-size:12px">Go to <b>Schedule</b> and tap 🔕 on any event</div></div>`;
+  const now=nowMins();
+  return banner+withR.map(item=>{
+    const e=ev(item.type);const past=toMins(item.time)<now;
+    return `<div style="display:flex;align-items:center;gap:8px;padding:10px 12px;background:var(--card);border-radius:9px;border:1px solid var(--border);margin-bottom:6px">
+      <span style="font-size:16px">${e.icon}</span>
+      <div style="font-weight:700;font-size:12px;color:${m.ac};min-width:52px">${fmtTime(item.time)}</div>
+      <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:12px">${e.label}</div><div style="font-size:11px;color:var(--t3)">${esc(item.note)||'No note'}</div></div>
+      <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:100px;${past?'background:#D1FAE5;color:#065F46':'background:#FFF3CD;color:#856404'}">${past?'✓ Past':'⏳ Pending'}</span>
+      <button style="font-size:11px;font-weight:700;padding:4px 9px;border-radius:100px;background:#FDEAEA;color:#C44;border:none;cursor:pointer" onclick="toggleReminder('${p.id}','${item.id}')">🔕</button>
+    </div>`;}).join('');
+}
+
+// ── PROFILE TAB ──
+function renderProfileTab(p,m) {
+  return `<div class="info-grid">
+<div class="if-group"><div class="if-label">${m.breedLbl}</div><input class="if-inp" value="${esc(p.breed)}" placeholder="..." oninput="updateField('${p.id}','breed',this.value)"></div>
+<div class="if-group"><div class="if-label">Age</div><input class="if-inp" value="${esc(p.age)}" oninput="updateField('${p.id}','age',this.value)"></div>
+<div class="if-group"><div class="if-label">Weight</div><input class="if-inp" value="${esc(p.weight)}" oninput="updateField('${p.id}','weight',this.value)"></div>
+<div class="if-group"><div class="if-label">${m.vetLbl}</div><input class="if-inp" value="${esc(p.vet)}" oninput="updateField('${p.id}','vet',this.value)"></div>
+<div class="if-group full"><div class="if-label">${m.conLbl}</div><input class="if-inp" value="${esc(p.contact)}" oninput="updateField('${p.id}','contact',this.value)"></div>
+<div class="if-group full"><div class="if-label">Allergies / Medical Notes</div><input class="if-inp" value="${esc(p.allergies)}" placeholder="e.g. dairy, seizure disorder, peanuts..." oninput="updateField('${p.id}','allergies',this.value)"></div>
+</div>
+<div class="section-label">Labels & Tags</div>
+<div class="tag-row">${p.tags.map((t,i)=>`<span class="tag" style="background:${m.acBg};color:${m.ac}">${esc(t)}<button class="tag-x" onclick="removeTag('${p.id}',${i})">×</button></span>`).join('')}${!p.tags.length?'<span style="font-size:12px;color:var(--t3)">No tags yet</span>':''}</div>
+<div style="display:flex;gap:7px;margin-top:6px">
+  <input class="if-inp" id="tag-input" style="flex:1" placeholder="Add tag (e.g. non-verbal, uses wheelchair, house-trained)..." onkeydown="if(event.key==='Enter')addTag('${p.id}')">
+  <button class="btn btn-dark btn-sm" onclick="addTag('${p.id}')">+ Add</button>
+</div>`;
+}
+
+// ── NOTES TAB ──
+function renderNotesTab(p,m) {
+  return `<div style="font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--t3);margin-bottom:7px">🗒️ Care Instructions & Notes</div>
+<textarea class="notes-ta" placeholder="Everything a caregiver needs — routines, triggers, communication style, comfort items, emergency contacts, what to do in a crisis..." oninput="updateField('${p.id}','notes',this.value)">${esc(p.notes)}</textarea>
+<div style="font-size:11px;color:var(--t3);margin:6px 0 10px">💾 Saves automatically as you type.</div>
+${p.notes?`<div style="padding:12px;background:var(--card2);border-radius:13px;font-size:13px;color:var(--t2);white-space:pre-wrap;line-height:1.7;border:1px solid var(--border)"><div style="font-size:10px;text-transform:uppercase;letter-spacing:.3px;color:var(--t3);margin-bottom:5px">Preview</div>${esc(p.notes)}</div>`:''}`;
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+//  INIT
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+render();
+</script>
+</body>
+</html>
