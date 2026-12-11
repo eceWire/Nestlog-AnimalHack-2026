@@ -200,24 +200,25 @@ var PHASES = [
     where: "He stops believing the answer he has always given \u2014 the first crack.",
     quote: "\u201cHe was not happy. He was not happy. He said the words to himself \u201d",
     page: 12,
-    sig: "Before this, Clarisee asked a question if Montag was happy or not. MOntag does not really know what to say, and does not think about the world around him. This changes, when he is trying to speak."
+    sig: "Before this, Clarisee asked a question if Montag was happy or not. Montag does not really know what to say, and does not think about the world around him. This changes when he is trying to speak."
   },
   {
     n: "III",
     title: "THE REBEL",
     where: "He chooses. He still has no plan \u2014 only a refusal and a promise.",
     quote: "\u201cI\u2019m going to do something,\u201d said Montag. \u201cI don\u2019t even know what yet, but I\u2019m going to do something big\u201d",
-    page: 65.,
-    sig: "This is kind of like a promise with no plan. It is exactally how the rebellion starts for Montag. He has stopped agreeing to the life that he had. He wants to understand why the world is like this."
+    page: 65,
+    sig: "This is kind of like a promise with no plan. It is exactly how the rebellion starts for Montag. He has stopped agreeing to the life that he had. He wants to understand why the world is like this."
   },
   {
     n: "IV",
     title: "BURNING BRIGHT",
     where: "The thing he used to burn \u2014 a book, carried inside a person.",
     quote: "\u201cA time to break down, and a time to build up\u201d",
-    page: 180.,
-    sig: "On the road, Montag memorizes a verse from a book called Ecclesiates, the book he tried to save from the fire. He began the novel burning books, but now, as he sees his city destroyed, realizes that burning wasn't the right thing. It was why he chose the path he did."
+    page: 180,
+    sig: "On the road, Montag memorizes a verse from a book called Ecclesiastes, the book he tried to save from the fire. He began the novel burning books, but now, as he sees his city destroyed, realizes that burning wasn't the right thing. It was why he chose the path he did."
 ];
+
 
 /* ===================================================================
    2. STORY DATA
@@ -246,7 +247,7 @@ var ITEMS = {
 
 var DIALOGUES = {
   p1_intro: { lines: [
-    { who: "narration", text: "It was a pleasure to burn" },
+    { who: "narration", text: "It was a pleasure to burn." },
     { who: "narration", text: "It was a special pleasure to see things eaten, to see things blackened and changed." },
     { who: "narration", text: "The house at Elm and Third was full of paper, and the Salamander had come to eat it." },
     { who: "montag", text: "Evening, Captain." },
@@ -1740,7 +1741,7 @@ function buildArtBook() {
     pages.push({
       title: s.label,
       sub: s.name,
-      note: "Bradbury, Fahrenheit 451 \u2014  pp. 1\u2013362.",
+      note: "Bradbury, Fahrenheit 451 \u2014 cited throughout from the Library of America edition, pp. 237\u2013362.",
       img: img,
       imgSize: { w: w, h: h, x: Math.round((595 - w) / 2), y: Math.round(735 - h) }
     });
